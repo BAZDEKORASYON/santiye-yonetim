@@ -9,9 +9,16 @@ st.set_page_config(page_title="Şantiye Yönetim Sistemi", layout="wide")
 
 @st.cache_resource
 def get_connection():
-    conn = psycopg2.connect(st.secrets["DB_URL"])
+    conn = psycopg2.connect(
+        host=st.secrets["DB_HOST"],
+        port="5432",
+        dbname="postgres",
+        user=st.secrets["DB_USER"],
+        password=st.secrets["DB_PASS"]
+    )
     conn.autocommit = True
     return conn
+
 
 conn = get_connection()
 c = conn.cursor()
