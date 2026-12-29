@@ -3,42 +3,13 @@ import streamlit as st
 import pandas as pd
 from moduller_1 import sayfa_ozet, sayfa_finans, sayfa_ana_hak, sayfa_cek
 from moduller_2 import sayfa_taseron, sayfa_personel
-from moduller_3 import sayfa_stok, sayfa_defter, sayfa_dosya
+from moduller_3 import sayfa_stok, sayfa_defter, sayfa_dosya, sayfa_kullanicilar
 
 st.set_page_config(page_title="Şantiye Yönetim Sistemi", layout="wide")
 
-KULLANICILAR = {
-    "admin": {"sifre": "1234", "rol": "Yönetici", "ad": "Şirket Yöneticisi"},
-    "sef": {"sifre": "1234", "rol": "Şantiye Şefi", "ad": "Saha Şefi"}
-}
-
-if "giris_yapildi" not in st.session_state:
-    st.session_state.giris_yapildi = False
-    st.session_state.kullanici_rol = None
-    st.session_state.kullanici_ad = None
-
-if not st.session_state.giris_yapildi:
-    c1, c2, c3 = st.columns([1, 1.2, 1])
-    with c2:
-        st.markdown("## 🏗️ Şantiye Yönetim Sistemi")
-        st.info("Devam etmek için kullanıcı bilgilerinizi girin.")
-        with st.form("login_form"):
-            k_adi = st.text_input("Kullanıcı Adı")
-            k_sifre = st.text_input("Şifre", type="password")
-            if st.form_submit_button("Giriş Yap", use_container_width=True):
-                if k_adi in KULLANICILAR and KULLANICILAR[k_adi]["sifre"] == k_sifre:
-                    st.session_state.giris_yapildi = True
-                    st.session_state.kullanici_rol = KULLANICILAR[k_adi]["rol"]
-                    st.session_state.kullanici_ad = KULLANICILAR[k_adi]["ad"]
-                    st.rerun()
-                else:
-                    st.error("Hatalı kullanıcı adı veya şifre!")
-    st.stop()
-
 @st.cache_resource
 def get_connection():
-    sunucu = "aws-0-eu-central-1" + ".pooler." + "supabase.com"
-    conn = psycopg2.connect(host=sunucu, port="5432", dbname="postgres", user="postgres.mpvvegnemgmarmikorbp", password="Seda03zeki03")
+    conn = psycopg2.connect(st.secrets["DB_URL"])
     conn.autocommit = True
     return conn
 
@@ -46,6 +17,7 @@ conn = get_connection()
 c = conn.cursor()
 
 c.execute("CREATE TABLE IF NOT EXISTS santiyeler (id SERIAL PRIMARY KEY, ad TEXT UNIQUE, konum TEXT, durum TEXT)")
+c.execute("CREATE TABLE IF NOT EXISTS kullanicilar (id SERIAL PRIMARY KEY, kullanici_adi TEXT UNIQUE, sifre TEXT, ad_soyad TEXT, santiye_ad TEXT)")
 c.execute("CREATE TABLE IF NOT EXISTS finans (id SERIAL PRIMARY KEY, santiye_ad TEXT, tarih TEXT, tur TEXT, kategori TEXT, aciklama TEXT, tutar REAL)")
 c.execute("CREATE TABLE IF NOT EXISTS taseronlar (id SERIAL PRIMARY KEY, santiye_ad TEXT, firma_ad TEXT, is_kalemi TEXT, sozlesme_tutari REAL)")
 c.execute("CREATE TABLE IF NOT EXISTS hakedisler (id SERIAL PRIMARY KEY, taseron_id INTEGER, santiye_ad TEXT, firma_ad TEXT, hakedis_no INTEGER, tarih TEXT, brut_tutar REAL, kesinti_tutari REAL, net_odenecek REAL, aciklama TEXT)")
@@ -60,11 +32,46 @@ c.execute("CREATE TABLE IF NOT EXISTS belgeler (id SERIAL PRIMARY KEY, santiye_a
 def veri_cek(sorgu, params=None):
     return pd.read_sql_query(sorgu, conn, params=params)
 
+if "giris_yapildi" not in st.session_state:
+    st.session_state.giris_yapildi = False
+    st.session_state.kullanici_rol = None
+    st.session_state.kullanici_ad = None
+    st.session_state.yetkili_santiye = None
+
+if not st.session_state.giris_yapildi:
+    c1, c2, c3 = st.columns([1, 1.2, 1])
+    with c2:
+        st.markdown("## 🏗️ Şantiye Yönetim Sistemi")
+        st.info("Devam etmek için kullanıcı bilgilerinizi girin.")
+        with st.form("login_form"):
+            k_adi = st.text_input("Kullanıcı Adı")
+            k_sifre = st.text_input("Şifre", type="password")
+            if st.form_submit_button("Giriş Yap", use_container_width=True):
+                if k_adi == st.secrets["ADMIN_USER"] and k_sifre == st.secrets["ADMIN_PASS"]:
+                    st.session_state.giris_yapildi = True
+                    st.session_state.kullanici_rol = "Yönetici"
+                    st.session_state.kullanici_ad = "Şirket Yöneticisi"
+                    st.session_state.yetkili_santiye = "TÜMÜ"
+                    st.rerun()
+                else:
+                    sef_df = veri_cek("SELECT * FROM kullanicilar WHERE kullanici_adi=%s AND sifre=%s", (k_adi.strip(), k_sifre.strip()))
+                    if not sef_df.empty:
+                        st.session_state.giris_yapildi = True
+                        st.session_state.kullanici_rol = "Şantiye Şefi"
+                        st.session_state.kullanici_ad = sef_df["ad_soyad"].iloc[0] or k_adi
+                        st.session_state.yetkili_santiye = sef_df["santiye_ad"].iloc[0]
+                        st.rerun()
+                    else:
+                        st.error("Hatalı kullanıcı adı veya şifre!")
+    st.stop()
+
 st.title("🏗️ Kapsamlı Şantiye Yönetim Sistemi")
 sant_df = veri_cek("SELECT * FROM santiyeler")
 
 with st.sidebar:
     st.success(f"👤 {st.session_state.kullanici_ad} ({st.session_state.kullanici_rol})")
+    if st.session_state.kullanici_rol == "Şantiye Şefi":
+        st.info(f"📍 Yetkili Şantiye: **{st.session_state.yetkili_santiye}**")
     if st.button("🚪 Güvenli Çıkış Yap", use_container_width=True):
         st.session_state.giris_yapildi = False
         st.session_state.kullanici_rol = None
@@ -91,13 +98,14 @@ with st.sidebar:
 if sant_df.empty:
     st.info("👈 Başlamak için sol menüden ilk şantiyenizi ekleyin.")
 else:
-    s_list = sant_df["ad"].tolist()
-    sec_sant = st.selectbox("🔍 Yönetilecek Şantiye", ["Tüm Şantiyeler"] + s_list)
-    st.divider()
     if st.session_state.kullanici_rol == "Yönetici":
-        t1, t2, t3, t4, t5, t6, t7, t8, t9 = st.tabs([
+        s_list = sant_df["ad"].tolist()
+        sec_sant = st.selectbox("🔍 Yönetilecek Şantiye", ["Tüm Şantiyeler"] + s_list)
+        st.divider()
+        t1, t2, t3, t4, t5, t6, t7, t8, t9, t10 = st.tabs([
             "📊 Yönetici Özeti", "💰 Kasa & Finans", "🏛️ İşveren Ana Hakediş", "📅 Çek / Senet",
-            "📑 Taşeron Hakediş", "👷 Personel & Puantaj", "🧱 Malzeme & Stok", "📒 Şantiye Defteri", "📁 Evrak Arşivi"
+            "📑 Taşeron Hakediş", "👷 Personel & Puantaj", "🧱 Malzeme & Stok", "📒 Şantiye Defteri",
+            "📁 Evrak Arşivi", "🔐 Kullanıcı & Yetki"
         ])
         with t1: sayfa_ozet(veri_cek, sec_sant)
         with t2: sayfa_finans(c, veri_cek, sec_sant, s_list)
@@ -108,7 +116,11 @@ else:
         with t7: sayfa_stok(c, veri_cek, sec_sant, s_list)
         with t8: sayfa_defter(c, veri_cek, sec_sant, s_list)
         with t9: sayfa_dosya(c, veri_cek, sec_sant, s_list)
+        with t10: sayfa_kullanicilar(c, veri_cek, s_list)
     else:
+        sec_sant = st.session_state.yetkili_santiye
+        s_list = [sec_sant]
+        st.subheader(f"📍 {sec_sant} Şantiyesi Saha Paneli")
         t6, t7, t8, t9 = st.tabs(["👷 Personel & Puantaj", "🧱 Malzeme & Stok", "📒 Şantiye Defteri", "📁 Evrak Arşivi"])
         with t6: sayfa_personel(c, veri_cek, sec_sant, s_list)
         with t7: sayfa_stok(c, veri_cek, sec_sant, s_list)
