@@ -80,3 +80,25 @@ def sayfa_dosya(c, veri_cek, sec_sant, s_list):
                     st.rerun()
                 if sb["dosya_adi"].split(".")[-1].lower() in ["png", "jpg", "jpeg"]:
                     st.image(bdata, caption=sb["baslik"], width=500)
+
+def sayfa_kullanicilar(c, veri_cek, s_list):
+    st.subheader("🔐 Şantiye Şefi Yetkilendirme ve Şifre Yönetimi")
+    st.info("Buradan eklediğiniz her şantiye şefi sadece atandığı şantiyenin saha verilerini görebilir; finans, çek ve hakedişleri göremez.")
+    with st.form("yeni_sef_form", clear_on_submit=True):
+        c1, c2, c3, c4 = st.columns(4)
+        k_adi = c1.text_input("Kullanıcı Adı (Örn: sef_siltas)")
+        k_sifre = c2.text_input("Özel Şifre")
+        k_ad = c3.text_input("Şefin Adı Soyadı")
+        k_sant = c4.selectbox("Yetkili Olduğu Şantiye", s_list)
+        if st.form_submit_button("Şefi Kaydet") and k_adi and k_sifre:
+            try:
+                c.execute("INSERT INTO kullanicilar (kullanici_adi, sifre, ad_soyad, santiye_ad) VALUES (%s,%s,%s,%s)",
+                          (k_adi.strip(), k_sifre.strip(), k_ad.strip(), k_sant))
+                st.success(f"{k_adi} kullanıcısı {k_sant} şantiyesine atandı!")
+                st.rerun()
+            except Exception:
+                st.error("Bu kullanıcı adı zaten mevcut!")
+    k_df = veri_cek("SELECT id, kullanici_adi, sifre, ad_soyad, santiye_ad FROM kullanicilar ORDER BY id DESC")
+    if not k_df.empty:
+        st.caption("💡 Yetkisini iptal etmek veya silmek istediğiniz şefin solundaki kutucuğu işaretleyin.")
+        tablodan_sec_sil(c, k_df, "kullanicilar", "Seçili Şefin Yetkisini Sil")
