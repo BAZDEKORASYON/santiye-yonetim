@@ -7,8 +7,8 @@ from moduller_2 import sayfa_taseron, sayfa_personel, sayfa_stok, sayfa_defter, 
 st.set_page_config(page_title="Şantiye Yönetim Sistemi", layout="wide")
 
 KULLANICILAR = {
-    "admin": {"sifre": "1234", "rol": "Yönetici", "ad": "Şirket Yöneticisi"},
-    "sef": {"sifre": "1234", "rol": "Şantiye Şefi", "ad": "Saha Şefi"}
+    "Baz": {"sifre": "baz2121", "rol": "Yönetici", "ad": "Şirket Yöneticisi"},
+    "sef": {"sifre": "baz2121", "rol": "Şantiye Şefi", "ad": "Saha Şefi"}
 }
 
 if "giris_yapildi" not in st.session_state:
