@@ -131,4 +131,3 @@ def sayfa_stok(c, veri_cek, sec_sant, s_list):
         snot = c7.text_input("İrsaliye / Not")
         dos = c8.file_uploader("📎 İrsaliye Görseli", type=["png", "jpg", "jpeg", "pdf"])
         if st.form_submit_button("Stok İşle") and mal and mik > 0:
-            c.execute("INSERT INTO stok (santiye_ad, tarih, malzeme_ad, birim, hareket_tur, miktar, birim_fiyat, aciklama) VALUES (%s,%s,%s,%s,%s,%s,%s,%s)", (sant, str(tar), mal.strip().title(), bir, tur, mik, 0.0, snot))
