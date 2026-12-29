@@ -7,8 +7,8 @@ from moduller_2 import sayfa_taseron, sayfa_personel, sayfa_stok, sayfa_defter, 
 st.set_page_config(page_title="Şantiye Yönetim Sistemi", layout="wide")
 
 KULLANICILAR = {
-    "Baz": {"sifre": "baz2121", "rol": "Yönetici", "ad": "Şirket Yöneticisi"},
-    "sef": {"sifre": "baz2121", "rol": "Şantiye Şefi", "ad": "Saha Şefi"}
+    "admin": {"sifre": "1234", "rol": "Yönetici", "ad": "Şirket Yöneticisi"},
+    "sef": {"sifre": "1234", "rol": "Şantiye Şefi", "ad": "Saha Şefi"}
 }
 
 if "giris_yapildi" not in st.session_state:
@@ -60,6 +60,7 @@ def veri_cek(sorgu, params=None):
     return pd.read_sql_query(sorgu, conn, params=params)
 
 st.title("🏗️ Kapsamlı Şantiye Yönetim Sistemi")
+sant_df = veri_cek("SELECT * FROM santiyeler")
 
 with st.sidebar:
     st.success(f"👤 {st.session_state.kullanici_ad} ({st.session_state.kullanici_rol})")
@@ -79,8 +80,13 @@ with st.sidebar:
                 st.rerun()
             except Exception:
                 st.error("Bu şantiye zaten var.")
-
-sant_df = veri_cek("SELECT * FROM santiyeler")
+        if not sant_df.empty:
+            st.divider()
+            with st.expander("🗑️ Şantiye Sil"):
+                sil_sant = st.selectbox("Silinecek Şantiye", sant_df["ad"].tolist())
+                if st.button("Şantiyeyi Listeden Sil", type="primary"):
+                    c.execute("DELETE FROM santiyeler WHERE ad=%s", (sil_sant,))
+                    st.rerun()
 
 if sant_df.empty:
     st.info("👈 Başlamak için sol menüden ilk şantiyenizi ekleyin.")
