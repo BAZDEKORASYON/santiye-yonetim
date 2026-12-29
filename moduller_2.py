@@ -1,7 +1,7 @@
 import streamlit as st
 import pandas as pd
 from datetime import date
-from moduller_1 import dosya_kaydet, excel_indir, tablodan_sec_sil
+from moduller_1 import dosya_kaydet, tablodan_sec_sil
 
 def sayfa_taseron(c, veri_cek, sec_sant, s_list):
     s1, s2 = st.columns(2)
@@ -44,9 +44,11 @@ def sayfa_taseron(c, veri_cek, sec_sant, s_list):
         for _, r in tdf.iterrows():
             yap = veri_cek("SELECT SUM(brut_tutar) as t FROM hakedisler WHERE taseron_id=%s", (int(r["id"]),))["t"].iloc[0] or 0.0
             ozet.append({"id": int(r["id"]), "Şantiye": r["santiye_ad"], "Taşeron": r["firma_ad"], "İş": r["is_kalemi"], "Sözleşme": r["sozlesme_tutari"], "Yapılan": yap, "Kalan": r["sozlesme_tutari"] - yap})
+        st.caption("💡 Silmek istediğiniz taşeron satırının solundaki kutucuğu işaretleyin.")
         tablodan_sec_sil(c, pd.DataFrame(ozet), "taseronlar", "Seçili Taşeronu Sil", "DELETE FROM hakedisler WHERE taseron_id=%s")
         hdf = veri_cek("SELECT * FROM hakedisler ORDER BY id DESC") if sec_sant == "Tüm Şantiyeler" else veri_cek("SELECT * FROM hakedisler WHERE santiye_ad=%s ORDER BY id DESC", (sec_sant,))
         if not hdf.empty:
+            st.markdown("**📋 Kesilen Taşeron Hakedişleri**")
             tablodan_sec_sil(c, hdf, "hakedisler", "Seçili Hakedişi Sil")
 
 def sayfa_personel(c, veri_cek, sec_sant, s_list):
@@ -78,38 +80,15 @@ def sayfa_personel(c, veri_cek, sec_sant, s_list):
                         c.execute("INSERT INTO finans (santiye_ad, tarih, tur, kategori, aciklama, tutar) VALUES (%s,%s,%s,%s,%s,%s)", (sper["santiye_ad"], str(tar), "Gider (Çıktı)", "Personel/Puantaj", f"{sper['ad_soyad']} Avans", avans))
                     st.rerun()
     pdf = veri_cek("SELECT * FROM personel") if sec_sant == "Tüm Şantiyeler" else veri_cek("SELECT * FROM personel WHERE santiye_ad=%s", (sec_sant,))
-        if not ddf.empty:
-        excel_indir(ddf, "Gunluk_Santiye_Defteri", "📥 Şantiye Defterini İndir")
-        tablodan_sec_sil(c, ddf, "santiye_defteri", "Seçili Raporu Sil")
-
-def sayfa_dosya(c, veri_cek, sec_sant, s_list):
-    st.subheader("📁 Şantiye Evrak ve Dosya Arşivi")
-    with st.expander("➕ Yeni Dosya / Belge Yükle", expanded=True):
-        with st.form("belge_form", clear_on_submit=True):
-            c1, c2, c3 = st.columns(3)
-            sant = c1.selectbox("Şantiye", s_list)
-            kat = c2.selectbox("Belge Türü", ["Çek / Senet", "Fatura / Dekont", "Hakediş / Metraj", "Sözleşme", "Proje / Çizim", "İrsaliye / Malzeme", "Saha Fotoğrafı", "Diğer"])
-            bas = c3.text_input("Belge Açıklaması")
-            dos = st.file_uploader("Dosya Seçin", type=["png", "jpg", "jpeg", "pdf", "xlsx", "xls", "docx", "dwg", "zip", "rar"])
-            if st.form_submit_button("Arşive Kaydet") and dos and bas:
-                dosya_kaydet(c, dos, sant, kat, bas)
-                st.rerun()
-    bdf = veri_cek("SELECT id, tarih, santiye_ad, kategori, baslik, dosya_adi FROM belgeler ORDER BY id DESC") if sec_sant == "Tüm Şantiyeler" else veri_cek("SELECT id, tarih, santiye_ad, kategori, baslik, dosya_adi FROM belgeler WHERE santiye_ad=%s ORDER BY id DESC", (sec_sant,))
-    if not bdf.empty:
-        kf = st.selectbox("Kategori Filtresi", ["Tümü"] + bdf["kategori"].unique().tolist())
-        if kf != "Tümü":
-            bdf = bdf[bdf["kategori"] == kf]
-        secim = st.dataframe(bdf, use_container_width=True, on_select="rerun", selection_mode="single-row", hide_index=True)
-        if secim and secim.selection.rows:
-            sb = bdf.iloc[secim.selection.rows[0]]
-            c.execute("SELECT dosya_verisi FROM belgeler WHERE id=%s", (int(sb["id"]),))
-            res = c.fetchone()
-            if res and res[0]:
-                bdata = bytes(res[0])
-                ci, cs = st.columns([2, 1])
-                ci.download_button(f"📥 {sb['dosya_adi']} İndir", bdata, sb["dosya_adi"], use_container_width=True)
-                if cs.button("🗑️ Seçili Belgeyi Sil", type="primary", use_container_width=True):
-                    c.execute("DELETE FROM belgeler WHERE id=%s", (int(sb["id"]),))
-                    st.rerun()
-                if sb["dosya_adi"].split(".")[-1].lower() in ["png", "jpg", "jpeg"]:
-                    st.image(bdata, caption=sb["baslik"], width=500)
+    if not pdf.empty:
+        poz = []
+        for _, r in pdf.iterrows():
+            s = veri_cek("SELECT SUM(calisma_gun) as g, SUM(avans) as a FROM puantaj WHERE personel_id=%s", (int(r["id"]),))
+            tg, ta = s["g"].iloc[0] or 0.0, s["a"].iloc[0] or 0.0
+            poz.append({"id": int(r["id"]), "Şantiye": r["santiye_ad"], "Ad Soyad": r["ad_soyad"], "Görev": r["gorev"], "Yevmiye": r["gunluk_yevmiye"], "Gün": tg, "Hak Ediş": tg * r["gunluk_yevmiye"], "Avans": ta, "Net Kalan": (tg * r["gunluk_yevmiye"]) - ta})
+        st.caption("💡 Silmek istediğiniz personel satırının solundaki kutucuğu işaretleyin.")
+        tablodan_sec_sil(c, pd.DataFrame(poz), "personel", "Seçili Personeli Sil", "DELETE FROM puantaj WHERE personel_id=%s")
+        puan_df = veri_cek("SELECT * FROM puantaj ORDER BY id DESC LIMIT 50") if sec_sant == "Tüm Şantiyeler" else veri_cek("SELECT * FROM puantaj WHERE santiye_ad=%s ORDER BY id DESC LIMIT 50", (sec_sant,))
+        if not puan_df.empty:
+            st.markdown("**📋 Son Puantaj / Avans Hareketleri**")
+            tablodan_sec_sil(c, puan_df, "puantaj", "Seçili Puantaj Satırını Sil")
