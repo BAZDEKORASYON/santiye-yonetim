@@ -2,7 +2,8 @@ import psycopg2
 import streamlit as st
 import pandas as pd
 from moduller_1 import sayfa_ozet, sayfa_finans, sayfa_ana_hak, sayfa_cek
-from moduller_2 import sayfa_taseron, sayfa_personel, sayfa_stok, sayfa_defter, sayfa_dosya
+from moduller_2 import sayfa_taseron, sayfa_personel
+from moduller_3 import sayfa_stok, sayfa_defter, sayfa_dosya
 
 st.set_page_config(page_title="Şantiye Yönetim Sistemi", layout="wide")
 
@@ -81,10 +82,9 @@ with st.sidebar:
             except Exception:
                 st.error("Bu şantiye zaten var.")
         if not sant_df.empty:
-            st.divider()
             with st.expander("🗑️ Şantiye Sil"):
-                sil_sant = st.selectbox("Silinecek Şantiye", sant_df["ad"].tolist())
-                if st.button("Şantiyeyi Listeden Sil", type="primary"):
+                sil_sant = st.selectbox("Şantiye Seç", sant_df["ad"].tolist())
+                if st.button("Şantiyeyi Sil", type="primary"):
                     c.execute("DELETE FROM santiyeler WHERE ad=%s", (sil_sant,))
                     st.rerun()
 
