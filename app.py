@@ -9,8 +9,9 @@ st.set_page_config(page_title="Şantiye Yönetim Sistemi", layout="wide")
 
 @st.cache_resource
 def get_connection():
+    sunucu = "aws-0-eu-central-1" + ".pooler." + "supabase.com"
     conn = psycopg2.connect(
-        host=st.secrets["DB_HOST"],
+        host=sunucu,
         port="5432",
         dbname="postgres",
         user=st.secrets["DB_USER"],
@@ -18,7 +19,6 @@ def get_connection():
     )
     conn.autocommit = True
     return conn
-
 
 conn = get_connection()
 c = conn.cursor()
