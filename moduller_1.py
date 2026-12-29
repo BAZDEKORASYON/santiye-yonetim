@@ -65,10 +65,11 @@ def sayfa_finans(c, veri_cek, sec_sant, s_list):
     if not df.empty:
         excel_indir(df, "Kasa_Raporu", "📥 Kasa Tablosunu İndir")
         st.dataframe(df, use_container_width=True)
-        with st.expander("🗑️ Kayıt Sil"):
-            sid = st.number_input("Silinecek ID", min_value=1, step=1)
-            if st.button("Finans Kaydını Sil"):
-                c.execute("DELETE FROM finans WHERE id=%s", (int(sid),))
+        with st.expander("🗑️ Kasa Kaydı Sil"):
+            f_map = {f"ID:{r['id']} | {r['tarih']} - {r['kategori']} ({r['aciklama']}) : {r['tutar']:,.2f} ₺": int(r["id"]) for _, r in df.iterrows()}
+            sil_id = f_map[st.selectbox("Silinecek Kasa Hareketi", list(f_map.keys()))]
+            if st.button("Seçili Kasa Kaydını Sil", type="primary"):
+                c.execute("DELETE FROM finans WHERE id=%s", (sil_id,))
                 st.rerun()
 
 def sayfa_ana_hak(c, veri_cek, sec_sant, s_list):
@@ -96,6 +97,12 @@ def sayfa_ana_hak(c, veri_cek, sec_sant, s_list):
     if not df.empty:
         excel_indir(df, "Isveren_Ana_Hakedisler", "📥 Ana Hakedişleri İndir")
         st.dataframe(df, use_container_width=True)
+        with st.expander("🗑️ Ana Hakediş Kaydı Sil"):
+            ah_map = {f"ID:{r['id']} | {r['santiye_ad']} - {r['isveren_ad']} ({r['hakedis_no']}. Hakediş - {r['brut_tutar']:,.2f} ₺)": int(r["id"]) for _, r in df.iterrows()}
+            sil_ah = ah_map[st.selectbox("Silinecek Ana Hakediş", list(ah_map.keys()))]
+            if st.button("Seçili Ana Hakedişi Sil", type="primary"):
+                c.execute("DELETE FROM ana_hakedisler WHERE id=%s", (sil_ah,))
+                st.rerun()
 
 def sayfa_cek(c, veri_cek, sec_sant, s_list):
     st.subheader("📅 Yeni Çek / Senet / Vadeli Fatura")
@@ -117,13 +124,22 @@ def sayfa_cek(c, veri_cek, sec_sant, s_list):
     df = veri_cek("SELECT * FROM cek_senet ORDER BY vade_tarihi ASC") if sec_sant == "Tüm Şantiyeler" else veri_cek("SELECT * FROM cek_senet WHERE santiye_ad=%s ORDER BY vade_tarihi ASC", (sec_sant,))
     if not df.empty:
         st.dataframe(df, use_container_width=True)
-        with st.expander("✅ Çek / Senet Tahsil veya Ödendi İşaretle"):
-            bek = df[df["durum"] == "Bekliyor"]
-            if not bek.empty:
-                sec = {f"ID:{r['id']} | {r['vade_tarihi']} - {r['karsi_taraf']} ({r['tutar']:,.2f} ₺)": r for _, r in bek.iterrows()}
-                ev = sec[st.selectbox("Evrak Seçin", list(sec.keys()))]
-                if st.button("Tamamlandı Olarak İşaretle"):
-                    c.execute("UPDATE cek_senet SET durum='Tamamlandı' WHERE id=%s", (int(ev["id"]),))
-                    ktur = "Gider (Çıktı)" if ev["tur"] == "Verilen (Borç)" else "Gelir (Girdi)"
-                    c.execute("INSERT INTO finans (santiye_ad, tarih, tur, kategori, aciklama, tutar) VALUES (%s,%s,%s,%s,%s,%s)", (ev["santiye_ad"], str(date.today()), ktur, "Çek/Senet Ödemesi", f"{ev['karsi_taraf']} ({ev['evrak_tipi']})", float(ev["tutar"])))
+        col_c1, col_c2 = st.columns(2)
+        with col_c1:
+            with st.expander("✅ Çek / Senet Tahsil veya Ödendi İşaretle"):
+                bek = df[df["durum"] == "Bekliyor"]
+                if not bek.empty:
+                    sec = {f"ID:{r['id']} | {r['vade_tarihi']} - {r['karsi_taraf']} ({r['tutar']:,.2f} ₺)": r for _, r in bek.iterrows()}
+                    ev = sec[st.selectbox("Evrak Seçin", list(sec.keys()))]
+                    if st.button("Tamamlandı Olarak İşaretle"):
+                        c.execute("UPDATE cek_senet SET durum='Tamamlandı' WHERE id=%s", (int(ev["id"]),))
+                        ktur = "Gider (Çıktı)" if ev["tur"] == "Verilen (Borç)" else "Gelir (Girdi)"
+                        c.execute("INSERT INTO finans (santiye_ad, tarih, tur, kategori, aciklama, tutar) VALUES (%s,%s,%s,%s,%s,%s)", (ev["santiye_ad"], str(date.today()), ktur, "Çek/Senet Ödemesi", f"{ev['karsi_taraf']} ({ev['evrak_tipi']})", float(ev["tutar"])))
+                        st.rerun()
+        with col_c2:
+            with st.expander("🗑️ Çek / Senet Kaydı Sil"):
+                c_map = {f"ID:{r['id']} | {r['vade_tarihi']} - {r['karsi_taraf']} ({r['tutar']:,.2f} ₺)": int(r["id"]) for _, r in df.iterrows()}
+                sil_c = c_map[st.selectbox("Silinecek Çek / Senet", list(c_map.keys()))]
+                if st.button("Seçili Evrakı Sil", type="primary"):
+                    c.execute("DELETE FROM cek_senet WHERE id=%s", (sil_c,))
                     st.rerun()
