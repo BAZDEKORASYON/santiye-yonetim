@@ -12,10 +12,10 @@ def sayfa_taseron(c, veri_cek, sec_sant, s_list):
             ad = st.text_input("Taşeron Firma")
             kalem = st.text_input("İş Kalemi")
             tut = st.number_input("Sözleşme Tutarı (₺)", min_value=0.0, step=1000.0)
-            dos = st.file_uploader("📎 Sözleşme Dosyası", type=["pdf", "png", "jpg", "jpeg", "xlsx", "docx"])
+            dos = st.file_uploader("📎 Sözleşme", type=["pdf", "png", "jpg", "jpeg", "xlsx", "docx"])
             if st.form_submit_button("Kaydet") and ad and tut > 0:
                 c.execute("INSERT INTO taseronlar (santiye_ad, firma_ad, is_kalemi, sozlesme_tutari) VALUES (%s,%s,%s,%s)", (sant, ad, kalem, tut))
-                dosya_kaydet(c, dos, sant, "Sözleşme", f"{ad} - {kalem} Sözleşmesi")
+                dosya_kaydet(c, dos, sant, "Sözleşme", f"{ad} - {kalem}")
                 st.rerun()
     with s2:
         st.subheader("📝 Taşeron Hakediş Girişi")
@@ -29,7 +29,7 @@ def sayfa_taseron(c, veri_cek, sec_sant, s_list):
                 brut = st.number_input("Brüt Tutar (₺)", min_value=0.0, step=500.0)
                 kes = st.number_input("Kesinti (₺)", min_value=0.0, step=100.0)
                 hnot = st.text_input("Açıklama")
-                hdos = st.file_uploader("📎 Hakediş İcmali", type=["xlsx", "xls", "pdf", "png", "jpg"])
+                hdos = st.file_uploader("📎 İcmal", type=["xlsx", "xls", "pdf", "png", "jpg"])
                 kasaya = st.checkbox("Net tutarı Kasaya Gider işle", value=True)
                 if st.form_submit_button("Onayla") and brut > 0:
                     net = brut - kes
@@ -44,11 +44,9 @@ def sayfa_taseron(c, veri_cek, sec_sant, s_list):
         for _, r in tdf.iterrows():
             yap = veri_cek("SELECT SUM(brut_tutar) as t FROM hakedisler WHERE taseron_id=%s", (int(r["id"]),))["t"].iloc[0] or 0.0
             ozet.append({"id": int(r["id"]), "Şantiye": r["santiye_ad"], "Taşeron": r["firma_ad"], "İş": r["is_kalemi"], "Sözleşme": r["sozlesme_tutari"], "Yapılan": yap, "Kalan": r["sozlesme_tutari"] - yap})
-        st.caption("💡 Silmek istediğiniz taşeron satırının solundaki kutucuğu işaretleyin.")
         tablodan_sec_sil(c, pd.DataFrame(ozet), "taseronlar", "Seçili Taşeronu Sil", "DELETE FROM hakedisler WHERE taseron_id=%s")
         hdf = veri_cek("SELECT * FROM hakedisler ORDER BY id DESC") if sec_sant == "Tüm Şantiyeler" else veri_cek("SELECT * FROM hakedisler WHERE santiye_ad=%s ORDER BY id DESC", (sec_sant,))
         if not hdf.empty:
-            st.markdown("**📋 Kesilen Taşeron Hakedişleri**")
             tablodan_sec_sil(c, hdf, "hakedisler", "Seçili Hakedişi Sil")
 
 def sayfa_personel(c, veri_cek, sec_sant, s_list):
@@ -86,11 +84,9 @@ def sayfa_personel(c, veri_cek, sec_sant, s_list):
             s = veri_cek("SELECT SUM(calisma_gun) as g, SUM(avans) as a FROM puantaj WHERE personel_id=%s", (int(r["id"]),))
             tg, ta = s["g"].iloc[0] or 0.0, s["a"].iloc[0] or 0.0
             poz.append({"id": int(r["id"]), "Şantiye": r["santiye_ad"], "Ad Soyad": r["ad_soyad"], "Görev": r["gorev"], "Yevmiye": r["gunluk_yevmiye"], "Gün": tg, "Hak Ediş": tg * r["gunluk_yevmiye"], "Avans": ta, "Net Kalan": (tg * r["gunluk_yevmiye"]) - ta})
-        st.caption("💡 Silmek istediğiniz personel satırının solundaki kutucuğu işaretleyin.")
         tablodan_sec_sil(c, pd.DataFrame(poz), "personel", "Seçili Personeli Sil", "DELETE FROM puantaj WHERE personel_id=%s")
         puan_df = veri_cek("SELECT * FROM puantaj ORDER BY id DESC LIMIT 50") if sec_sant == "Tüm Şantiyeler" else veri_cek("SELECT * FROM puantaj WHERE santiye_ad=%s ORDER BY id DESC LIMIT 50", (sec_sant,))
         if not puan_df.empty:
-            st.markdown("**📋 Son Puantaj / Avans Hareketleri**")
             tablodan_sec_sil(c, puan_df, "puantaj", "Seçili Puantaj Satırını Sil")
 
 def sayfa_stok(c, veri_cek, sec_sant, s_list):
@@ -104,7 +100,7 @@ def sayfa_stok(c, veri_cek, sec_sant, s_list):
         bir = c5.selectbox("Birim", ["Ton", "m3", "Adet", "Torba", "Metre", "Kg"])
         mik = c6.number_input("Miktar", min_value=0.0, step=1.0)
         snot = c7.text_input("İrsaliye / Not")
-        dos = c8.file_uploader("📎 İrsaliye Görseli", type=["png", "jpg", "jpeg", "pdf"])
+        dos = c8.file_uploader("📎 İrsaliye", type=["png", "jpg", "jpeg", "pdf"])
         if st.form_submit_button("Stok İşle") and mal and mik > 0:
             c.execute("INSERT INTO stok (santiye_ad, tarih, malzeme_ad, birim, hareket_tur, miktar, birim_fiyat, aciklama) VALUES (%s,%s,%s,%s,%s,%s,%s,%s)", (sant, str(tar), mal.strip().title(), bir, tur, mik, 0.0, snot))
             dosya_kaydet(c, dos, sant, "İrsaliye / Malzeme", f"{mal} ({mik} {bir}) - {snot}")
@@ -115,7 +111,6 @@ def sayfa_stok(c, veri_cek, sec_sant, s_list):
         oz = sdf.groupby(["santiye_ad", "malzeme_ad", "birim"])["net"].sum().reset_index()
         oz.columns = ["Şantiye", "Malzeme", "Birim", "Kalan Mevcut"]
         st.dataframe(oz, use_container_width=True, hide_index=True)
-        st.markdown("**📋 İrsaliye / Stok Hareket Geçmişi (Silmek için satırı seçin)**")
         tablodan_sec_sil(c, sdf.drop(columns=["net"]), "stok", "Seçili İrsaliye / Stok Kaydını Sil")
 
 def sayfa_defter(c, veri_cek, sec_sant, s_list):
@@ -128,5 +123,10 @@ def sayfa_defter(c, veri_cek, sec_sant, s_list):
         sayi = st.number_input("Sahadaki Toplam Personel Sayısı", min_value=0, step=1)
         imalat = st.text_area("Bugün Yapılan İmalatlar")
         sorun = st.text_input("Varsa Aksaklık / Talep / İSG Notu")
-        foto = st.file_uploader("📸 Sahadan Fotoğraf", type=["png", "jpg", "jpeg"])
+        foto = st.file_uploader("📸 Fotoğraf", type=["png", "jpg", "jpeg"])
         if st.form_submit_button("Günlük Raporu Kaydet") and imalat:
+            c.execute("INSERT INTO santiye_defteri (santiye_ad, tarih, hava_durumu, calisan_sayisi, yapilan_imalat, sorunlar) VALUES (%s,%s,%s,%s,%s,%s)", (sant, str(tar), hava, int(sayi), imalat, sorun))
+            dosya_kaydet(c, foto, sant, "Saha Fotoğrafı", f"Günlük Rapor ({tar}) - {imalat[:40]}")
+            st.rerun()
+    ddf = veri_cek("SELECT * FROM santiye_defteri ORDER BY tarih DESC") if sec_sant == "Tüm Şantiyeler" else veri_cek("SELECT * FROM santiye_defteri WHERE santiye_ad=%s ORDER BY tarih DESC", (sec_sant,))
+    if not ddf.empty:
