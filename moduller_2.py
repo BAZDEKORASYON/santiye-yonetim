@@ -60,9 +60,11 @@ def sayfa_taseron(c, veri_cek, sec_sant, s_list):
         if not hdf.empty:
             st.markdown("**📋 Kesilen Taşeron Hakedişleri**")
             tablodan_sec_sil(c, hdf, "hakedisler", "Seçili Hakedişi Sil")
-def sayfa_personel(c, veri_cek, sec_sant, s_list):
+def sayfa_personel(c, veri_cek, sec_sant, s_list, rol="Yönetici"):
     pdf_all = veri_cek("SELECT * FROM personel")
     gecmis_gorevler = pdf_all["gorev"].dropna().tolist() if not pdf_all.empty else list()
+    bugun = date.today()
+    max_tar = bugun if rol == "Şantiye Şefi" else None
 
     s1, s2 = st.columns(2)
     with s1:
@@ -89,48 +91,54 @@ def sayfa_personel(c, veri_cek, sec_sant, s_list):
             if mod == "Günlük Puantaj":
                 with st.form("puan_form_gunluk", clear_on_submit=True):
                     c_g1, c_g2 = st.columns(2)
-                    tar = c_g1.date_input("Tarih", date.today())
+                    tar = c_g1.date_input("Tarih", bugun, max_value=max_tar)
                     gun = c_g2.selectbox("Çalışma Günü", (1.0, 0.5, 1.5, 0.0))
                     c_g3, c_g4 = st.columns(2)
                     avans = c_g3.number_input("Avans (₺)", min_value=0.0, value=None, placeholder="Avans...", step=100.0)
                     pnot = c_g4.text_input("Not", value="", placeholder="Not...")
                     if st.form_submit_button("Günlük Puantajı Kaydet"):
-                        mevcut = veri_cek("SELECT id FROM puantaj WHERE personel_id=%s AND tarih=%s", (pid, str(tar)))
-                        if not mevcut.empty:
-                            st.error(f"⚠️ {sper['ad_soyad']} için {tar} tarihinde zaten puantaj girilmiş!")
+                        if rol == "Şantiye Şefi" and tar > bugun:
+                            st.error("🚫 Şantiye şefi ileriye dönük tarihli puantaj giremez!")
                         else:
-                            avans_val = float(avans or 0.0)
-                            c.execute("INSERT INTO puantaj (personel_id, santiye_ad, ad_soyad, tarih, calisma_gun, avans, aciklama) VALUES (%s,%s,%s,%s,%s,%s,%s)", (pid, sper["santiye_ad"], sper["ad_soyad"], str(tar), float(gun), avans_val, pnot))
-                            if avans_val > 0:
-                                c.execute("INSERT INTO finans (santiye_ad, tarih, tur, kategori, aciklama, tutar) VALUES (%s,%s,%s,%s,%s,%s)", (sper["santiye_ad"], str(tar), "Gider (Çıktı)", "Personel/Puantaj", f"{sper['ad_soyad']} Avans", avans_val))
-                            st.cache_data.clear()
-                            st.rerun()
+                            mevcut = veri_cek("SELECT id FROM puantaj WHERE personel_id=%s AND tarih=%s", (pid, str(tar)))
+                            if not mevcut.empty:
+                                st.error(f"⚠️ {sper['ad_soyad']} için {tar} tarihinde zaten puantaj girilmiş!")
+                            else:
+                                avans_val = float(avans or 0.0)
+                                c.execute("INSERT INTO puantaj (personel_id, santiye_ad, ad_soyad, tarih, calisma_gun, avans, aciklama) VALUES (%s,%s,%s,%s,%s,%s,%s)", (pid, sper["santiye_ad"], sper["ad_soyad"], str(tar), float(gun), avans_val, pnot))
+                                if avans_val > 0:
+                                    c.execute("INSERT INTO finans (santiye_ad, tarih, tur, kategori, aciklama, tutar) VALUES (%s,%s,%s,%s,%s,%s)", (sper["santiye_ad"], str(tar), "Gider (Çıktı)", "Personel/Puantaj", f"{sper['ad_soyad']} Avans", avans_val))
+                                st.cache_data.clear()
+                                st.rerun()
             else:
-                bugun = date.today()
                 c_a1, c_a2 = st.columns(2)
-                sec_yil = c_a1.selectbox("Yıl", (bugun.year - 1, bugun.year, bugun.year + 1), index=1)
-                sec_ay = c_a2.selectbox("Ay", list(AYLAR.keys()), index=bugun.month - 1, format_func=lambda m: AYLAR[m])
+                yillar = (bugun.year - 1, bugun.year) if rol == "Şantiye Şefi" else (bugun.year - 1, bugun.year, bugun.year + 1)
+                sec_yil = c_a1.selectbox("Yıl", yillar, index=1)
+                ay_keys = [m for m in AYLAR.keys() if not (rol == "Şantiye Şefi" and sec_yil == bugun.year and m > bugun.month)]
+                sec_ay = c_a2.selectbox("Ay", ay_keys, index=len(ay_keys) - 1, format_func=lambda m: AYLAR[m])
                 ay_gun_sayisi = list(calendar.monthrange(sec_yil, sec_ay)).pop(1)
-                st.info(f"📆 {AYLAR[sec_ay]} {sec_yil} ayı {ay_gun_sayisi} gün çekmektedir. Maksimum {ay_gun_sayisi} gün girebilirsiniz.")
+                maks_izin = bugun.day if (rol == "Şantiye Şefi" and sec_yil == bugun.year and sec_ay == bugun.month) else ay_gun_sayisi
+                st.info(f"📆 {AYLAR[sec_ay]} {sec_yil} ayı {ay_gun_sayisi} gün çekmektedir. Bugün itibarıyla en fazla {maks_izin} gün girebilirsiniz.")
 
                 with st.form("puan_form_toplu", clear_on_submit=True):
                     c_t1, c_t2 = st.columns(2)
-                    toplu_gun = c_t1.number_input(f"Toplam Gün (Maks {ay_gun_sayisi})", min_value=0.0, value=None, placeholder=f"Maks {ay_gun_sayisi}...", step=0.5)
+                    toplu_gun = c_t1.number_input(f"Toplam Gün (Maks {maks_izin})", min_value=0.0, value=None, placeholder=f"Maks {maks_izin}...", step=0.5)
                     toplu_avans = c_t2.number_input("Aylık Avans (₺)", min_value=0.0, value=None, placeholder="Avans...", step=100.0)
                     toplu_not = st.text_input("Not", value="", placeholder="Ay sonu toplu...")
                     if st.form_submit_button("Ay Sonu Toplu Puantajı Kaydet"):
                         if toplu_gun is None or toplu_gun <= 0:
                             st.error("Lütfen geçerli bir gün sayısı girin.")
-                        elif toplu_gun > ay_gun_sayisi:
-                            st.error(f"🚫 {AYLAR[sec_ay]} {sec_yil} ayı {ay_gun_sayisi} gün çekiyor! {toplu_gun:g} gün giremezsiniz.")
+                        elif toplu_gun > maks_izin:
+                            st.error(f"🚫 İleriye dönük veya ay sınırını aşan gün giremezsiniz! (En fazla {maks_izin} gün)")
                         else:
                             ay_onek = f"{sec_yil}-{sec_ay:02d}-%"
                             ay_kayitlari = veri_cek("SELECT SUM(calisma_gun) as g FROM puantaj WHERE personel_id=%s AND tarih LIKE %s", (pid, ay_onek))
                             mevcut_ay_gun = float(ay_kayitlari["g"].iloc[0] or 0.0)
-                            if mevcut_ay_gun + float(toplu_gun) > ay_gun_sayisi:
-                                st.error(f"🚫 Bu ayda zaten {mevcut_ay_gun:g} gün var, toplam {ay_gun_sayisi} günü aşamaz!")
+                            if mevcut_ay_gun + float(toplu_gun) > maks_izin:
+                                st.error(f"🚫 Bu ayda zaten {mevcut_ay_gun:g} gün var, toplam {maks_izin} günü aşamaz!")
                             else:
-                                ay_son_tarih = f"{sec_yil}-{sec_ay:02d}-{ay_gun_sayisi:02d}"
+                                kayit_gunu = min(ay_gun_sayisi, bugun.day) if (sec_yil == bugun.year and sec_ay == bugun.month) else ay_gun_sayisi
+                                ay_son_tarih = f"{sec_yil}-{sec_ay:02d}-{kayit_gunu:02d}"
                                 avans_val = float(toplu_avans or 0.0)
                                 aciklama_tam = f"({AYLAR[sec_ay]} {sec_yil} Toplu) {toplu_not}".strip()
                                 c.execute("INSERT INTO puantaj (personel_id, santiye_ad, ad_soyad, tarih, calisma_gun, avans, aciklama) VALUES (%s,%s,%s,%s,%s,%s,%s)", (pid, sper["santiye_ad"], sper["ad_soyad"], ay_son_tarih, float(toplu_gun), avans_val, aciklama_tam))
