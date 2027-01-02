@@ -9,6 +9,8 @@ def sayfa_stok(c, veri_cek, sec_sant, s_list, rol="Yönetici"):
     mevcut_df = veri_cek("SELECT DISTINCT malzeme_ad, birim FROM stok ORDER BY malzeme_ad")
     malzeme_listesi = mevcut_df["malzeme_ad"].dropna().tolist() if not mevcut_df.empty else list()
     birim_sozluk = dict(zip(mevcut_df["malzeme_ad"], mevcut_df["birim"])) if not mevcut_df.empty else dict()
+    bugun = date.today()
+    max_tar = bugun if rol == "Şantiye Şefi" else None
 
     st.subheader("🧱 Malzeme Bağlantı ve Gelen İrsaliye Takibi" if rol == "Yönetici" else "🧱 Gelen İrsaliye Girişi")
 
@@ -30,7 +32,7 @@ def sayfa_stok(c, veri_cek, sec_sant, s_list, rol="Yönetici"):
     with st.form("stok_form", clear_on_submit=True):
         c1, c2, c3, c4 = st.columns(4)
         sant = c1.selectbox("Şantiye", s_list)
-        tar = c2.date_input("Tarih", date.today())
+        tar = c2.date_input("Tarih", bugun, max_value=max_tar)
         if rol == "Yönetici":
             tur = c3.selectbox("İşlem Türü", ("Bağlantı (Merkez Alımı)", "Gelen İrsaliye"))
         else:
@@ -46,10 +48,13 @@ def sayfa_stok(c, veri_cek, sec_sant, s_list, rol="Yönetici"):
         dos = c7.file_uploader("📎 İrsaliye / Bağlantı Evrakı", type=("png", "jpg", "jpeg", "pdf"))
 
         if st.form_submit_button("Kaydet") and aktif_malzeme and mik and mik > 0:
-            c.execute("INSERT INTO stok (santiye_ad, tarih, malzeme_ad, birim, hareket_tur, miktar, birim_fiyat, aciklama) VALUES (%s,%s,%s,%s,%s,%s,%s,%s)", (sant, str(tar), aktif_malzeme, bir, tur, float(mik), 0.0, snot))
-            dosya_kaydet(c, dos, sant, "İrsaliye / Malzeme", f"{tur} - {aktif_malzeme} ({mik} {bir}) - {snot}")
-            st.cache_data.clear()
-            st.rerun()
+            if rol == "Şantiye Şefi" and tar > bugun:
+                st.error("🚫 Şantiye şefi ileriye dönük tarihli irsaliye giremez!")
+            else:
+                c.execute("INSERT INTO stok (santiye_ad, tarih, malzeme_ad, birim, hareket_tur, miktar, birim_fiyat, aciklama) VALUES (%s,%s,%s,%s,%s,%s,%s,%s)", (sant, str(tar), aktif_malzeme, bir, tur, float(mik), 0.0, snot))
+                dosya_kaydet(c, dos, sant, "İrsaliye / Malzeme", f"{tur} - {aktif_malzeme} ({mik} {bir}) - {snot}")
+                st.cache_data.clear()
+                st.rerun()
 
     sdf = veri_cek("SELECT * FROM stok ORDER BY tarih DESC, id DESC") if sec_sant == "Tüm Şantiyeler" else veri_cek("SELECT * FROM stok WHERE santiye_ad=%s ORDER BY tarih DESC, id DESC", (sec_sant,))
     if not sdf.empty:
@@ -81,22 +86,27 @@ def sayfa_stok(c, veri_cek, sec_sant, s_list, rol="Yönetici"):
                 sef_oz.columns = ["Malzeme", "Birim", "Toplam Gelen Miktar"]
                 st.dataframe(sef_oz, use_container_width=True, hide_index=True)
                 tablodan_sec_sil(c, sef_sdf[["id", "tarih", "malzeme_ad", "birim", "miktar", "aciklama"]], "stok", "Seçili İrsaliyeyi Sil")
-def sayfa_defter(c, veri_cek, sec_sant, s_list):
+def sayfa_defter(c, veri_cek, sec_sant, s_list, rol="Yönetici"):
     st.subheader("📒 Günlük Saha Raporu / Şantiye Defteri")
+    bugun = date.today()
+    max_tar = bugun if rol == "Şantiye Şefi" else None
     with st.form("defter_form", clear_on_submit=True):
         c1, c2, c3 = st.columns(3)
         sant = c1.selectbox("Şantiye", s_list)
-        tar = c2.date_input("Tarih", date.today())
+        tar = c2.date_input("Tarih", bugun, max_value=max_tar)
         hava = c3.selectbox("Hava Durumu", ("Açık / Güneşli", "Parçalı Bulutlu", "Yağmurlu (Engel)", "Yağmurlu (Devam)", "Karlı / Don"))
         sayi = st.number_input("Sahadaki Toplam Personel Sayısı", min_value=0, value=None, placeholder="Kişi sayısı...", step=1)
         imalat = st.text_area("Bugün Yapılan İmalatlar", value="", placeholder="Yapılan işleri yazın...")
         sorun = st.text_input("Varsa Aksaklık / Talep / İSG Notu", value="", placeholder="Opsiyonel...")
         foto = st.file_uploader("📸 Fotoğraf", type=("png", "jpg", "jpeg"))
         if st.form_submit_button("Günlük Raporu Kaydet") and imalat.strip():
-            c.execute("INSERT INTO santiye_defteri (santiye_ad, tarih, hava_durumu, calisan_sayisi, yapilan_imalat, sorunlar) VALUES (%s,%s,%s,%s,%s,%s)", (sant, str(tar), hava, int(sayi or 0), imalat.strip(), sorun.strip()))
-            dosya_kaydet(c, foto, sant, "Saha Fotoğrafı", f"Günlük Rapor ({tar}) - {imalat[:40]}")
-            st.cache_data.clear()
-            st.rerun()
+            if rol == "Şantiye Şefi" and tar > bugun:
+                st.error("🚫 Şantiye şefi ileriye dönük tarihli şantiye defteri giremez!")
+            else:
+                c.execute("INSERT INTO santiye_defteri (santiye_ad, tarih, hava_durumu, calisan_sayisi, yapilan_imalat, sorunlar) VALUES (%s,%s,%s,%s,%s,%s)", (sant, str(tar), hava, int(sayi or 0), imalat.strip(), sorun.strip()))
+                dosya_kaydet(c, foto, sant, "Saha Fotoğrafı", f"Günlük Rapor ({tar}) - {imalat[:40]}")
+                st.cache_data.clear()
+                st.rerun()
     ddf = veri_cek("SELECT * FROM santiye_defteri ORDER BY tarih DESC") if sec_sant == "Tüm Şantiyeler" else veri_cek("SELECT * FROM santiye_defteri WHERE santiye_ad=%s ORDER BY tarih DESC", (sec_sant,))
     if not ddf.empty:
         excel_indir(ddf, "Gunluk_Santiye_Defteri", "📥 Şantiye Defterini İndir")
@@ -175,9 +185,9 @@ def yonetici_paneli_calistir(get_cursor_fn, veri_cek, s_list, canli_takip):
         with t3: sayfa_ana_hak(cur, veri_cek, sec_sant, s_list)
         with t4: sayfa_cek(cur, veri_cek, sec_sant, s_list)
         with t5: sayfa_taseron(cur, veri_cek, sec_sant, s_list)
-        with t6: sayfa_personel(cur, veri_cek, sec_sant, s_list)
+        with t6: sayfa_personel(cur, veri_cek, sec_sant, s_list, "Yönetici")
         with t7: sayfa_stok(cur, veri_cek, sec_sant, s_list, "Yönetici")
-        with t8: sayfa_defter(cur, veri_cek, sec_sant, s_list)
+        with t8: sayfa_defter(cur, veri_cek, sec_sant, s_list, "Yönetici")
         with t9: sayfa_dosya(cur, veri_cek, sec_sant, s_list, "Yönetici")
         with t10: sayfa_kullanicilar(cur, veri_cek, s_list)
     _ic_panel()
@@ -186,7 +196,7 @@ def sef_paneli_calistir(c, veri_cek, sec_sant):
     s_list = [sec_sant]
     st.subheader(f"📍 {sec_sant} Şantiyesi Saha Paneli")
     t6, t7, t8, t9 = st.tabs(("👷 Personel & Puantaj", "🧱 Malzeme & Stok", "📒 Şantiye Defteri", "📁 Evrak Arşivi"))
-    with t6: sayfa_personel(c, veri_cek, sec_sant, s_list)
+    with t6: sayfa_personel(c, veri_cek, sec_sant, s_list, "Şantiye Şefi")
     with t7: sayfa_stok(c, veri_cek, sec_sant, s_list, "Şantiye Şefi")
-    with t8: sayfa_defter(c, veri_cek, sec_sant, s_list)
+    with t8: sayfa_defter(c, veri_cek, sec_sant, s_list, "Şantiye Şefi")
     with t9: sayfa_dosya(c, veri_cek, sec_sant, s_list, "Şantiye Şefi")
