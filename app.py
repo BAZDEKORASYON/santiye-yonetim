@@ -42,14 +42,18 @@ c.execute("CREATE TABLE IF NOT EXISTS santiye_defteri (id SERIAL PRIMARY KEY, sa
 c.execute("CREATE TABLE IF NOT EXISTS belgeler (id SERIAL PRIMARY KEY, santiye_ad TEXT, tarih TEXT, kategori TEXT, baslik TEXT, dosya_adi TEXT, dosya_verisi BYTEA, tutar REAL DEFAULT 0)")
 c.execute("ALTER TABLE belgeler ADD COLUMN IF NOT EXISTS tutar REAL DEFAULT 0")
 
-def veri_cek(sorgu, params=None):
+@st.cache_data(ttl=60, show_spinner=False)
+def _onbellekli_sorgu(sorgu, params_tuple):
+    conn = get_connection()
     try:
-        if st.session_state.db_conn.closed:
-            st.session_state.db_conn = get_connection()
-        return pd.read_sql_query(sorgu, st.session_state.db_conn, params=params)
-    except Exception:
-        st.session_state.db_conn = get_connection()
-        return pd.read_sql_query(sorgu, st.session_state.db_conn, params=params)
+        df = pd.read_sql_query(sorgu, conn, params=params_tuple)
+    finally:
+        conn.close()
+    return df
+
+def veri_cek(sorgu, params=None):
+    p_tuple = tuple(params) if params is not None else None
+    return _onbellekli_sorgu(sorgu, p_tuple).copy()
 
 def token_uret(k_adi):
     gizli = st.secrets["ADMIN_PASS"]
@@ -120,8 +124,9 @@ with st.sidebar:
     if st.session_state.kullanici_rol == "Şantiye Şefi":
         st.info(f"📍 Yetkili Şantiye: **{st.session_state.yetkili_santiye}**")
     else:
-        canli_takip = st.toggle("🔄 Canlı Veri Akışı (10 sn)", value=True)
+        canli_takip = st.toggle("🔄 Canlı Veri Akışı (1 dk)", value=True)
     if st.button("🔃 Verileri Şimdi Yenile", use_container_width=True):
+        st.cache_data.clear()
         st.rerun()
     if st.button("🚪 Güvenli Çıkış Yap", use_container_width=True):
         st.session_state.giris_yapildi = False
@@ -137,6 +142,7 @@ with st.sidebar:
         if st.button("Şantiyeyi Kaydet") and sad:
             try:
                 c.execute("INSERT INTO santiyeler (ad, konum, durum) VALUES (%s,%s,%s)", (sad, kon, dur))
+                st.cache_data.clear()
                 st.rerun()
             except Exception:
                 st.error("Bu şantiye zaten var.")
@@ -145,6 +151,7 @@ with st.sidebar:
                 sil_sant = st.selectbox("Şantiye Seç", sant_df["ad"].tolist())
                 if st.button("Şantiyeyi Sil", type="primary"):
                     c.execute("DELETE FROM santiyeler WHERE ad=%s", (sil_sant,))
+                    st.cache_data.clear()
                     st.rerun()
 
 if sant_df.empty:
