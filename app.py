@@ -125,8 +125,9 @@ with st.sidebar:
     st.success(f"👤 {st.session_state.kullanici_ad} ({st.session_state.kullanici_rol})")
     if st.session_state.kullanici_rol == "Şantiye Şefi":
         st.info(f"📍 Yetkili Şantiye: **{st.session_state.yetkili_santiye}**")
+    else:
+        canli_takip = st.toggle("🔄 Canlı Veri Akışı (10 sn)", value=True, help="Şantiyelerden girilen verileri otomatik ekrana düşürür.")
     
-    canli_takip = st.toggle("🔄 Canlı Veri Akışı (10 sn)", value=True, help="Şantiyelerden girilen verileri otomatik ekrana düşürür.")
     if st.button("🔃 Verileri Şimdi Yenile", use_container_width=True):
         st.rerun()
     if st.button("🚪 Güvenli Çıkış Yap", use_container_width=True):
