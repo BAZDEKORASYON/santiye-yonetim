@@ -29,14 +29,17 @@ def excel_indir(df, ad, etiket):
         st.download_button(etiket, buf.getvalue(), f"{ad}_{date.today()}.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
 
 def tablodan_sec_sil(c, df, tablo_adi, buton_metni, ek_sorgu=None, id_sutun="id"):
-    secim = st.dataframe(df, use_container_width=True, on_select="rerun", selection_mode="single-row", hide_index=True, key=f"tbl_{tablo_adi}_{len(df)}")
+    secim = st.dataframe(df, use_container_width=True, on_select="rerun", selection_mode="multi-row", hide_index=True, key=f"tbl_{tablo_adi}_{len(df)}")
     if secim and secim.selection.rows:
-        satir_idx = list(secim.selection.rows).pop(0)
-        secili_id = int(df.iloc[satir_idx][id_sutun])
-        if st.button(f"🗑️ {buton_metni}", type="primary", key=f"sil_{tablo_adi}_{secili_id}"):
+        secili_satirlar = list(secim.selection.rows)
+        secili_idler = [int(df.iloc[i][id_sutun]) for i in secili_satirlar]
+        adet = len(secili_idler)
+        etiket = f"🗑️ Seçili {adet} Kaydı Toplu Sil" if adet > 1 else f"🗑️ {buton_metni}"
+        if st.button(etiket, type="primary", key=f"sil_{tablo_adi}_{adet}_{secili_idler[0]}"):
             if ek_sorgu:
-                c.execute(ek_sorgu, (secili_id,))
-            c.execute(f"DELETE FROM {tablo_adi} WHERE {id_sutun}=%s", (secili_id,))
+                ek_toplu = ek_sorgu.replace("=%s", " = ANY(%s)")
+                c.execute(ek_toplu, (secili_idler,))
+            c.execute(f"DELETE FROM {tablo_adi} WHERE {id_sutun} = ANY(%s)", (secili_idler,))
             st.cache_data.clear()
             st.rerun()
 
@@ -68,6 +71,7 @@ def sayfa_ozet(veri_cek, sec_sant):
             st.dataframe(c_df[["vade_tarihi", "santiye_ad", "tur", "karsi_taraf", "tutar"]].sort_values("vade_tarihi"), use_container_width=True, hide_index=True)
         else:
             st.info("Bekleyen vadeli evrak yok.")
+
 
 
 def sayfa_finans(c, veri_cek, sec_sant, s_list):
