@@ -137,22 +137,32 @@ def sayfa_dosya(c, veri_cek, sec_sant, s_list, rol="Yönetici"):
         kf = st.selectbox("Kategori Filtresi", ["Tümü"] + bdf["kategori"].unique().tolist())
         if kf != "Tümü":
             bdf = bdf[bdf["kategori"] == kf]
-        secim = st.dataframe(bdf, use_container_width=True, on_select="rerun", selection_mode="single-row", hide_index=True)
+        st.caption("💡 İndirmek veya toplu silmek istediğiniz belgelerin solundaki kutucukları işaretleyin.")
+        secim = st.dataframe(bdf, use_container_width=True, on_select="rerun", selection_mode="multi-row", hide_index=True, key=f"tbl_belgeler_{len(bdf)}")
         if secim and secim.selection.rows:
-            satir_no = list(secim.selection.rows).pop(0)
-            sb = bdf.iloc[satir_no]
-            c.execute("SELECT dosya_verisi FROM belgeler WHERE id=%s", (int(sb["id"]),))
-            res = c.fetchone()
-            if res:
-                bdata = bytes(list(res).pop(0))
-                ci, cs = st.columns(2)
-                ci.download_button(f"📥 {sb['dosya_adi']} İndir", bdata, sb["dosya_adi"], use_container_width=True)
-                if cs.button("🗑️ Seçili Belgeyi Sil", type="primary", use_container_width=True):
-                    c.execute("DELETE FROM belgeler WHERE id=%s", (int(sb["id"]),))
+            secili_satirlar = list(secim.selection.rows)
+            secili_idler = [int(bdf.iloc[i]["id"]) for i in secili_satirlar]
+            adet = len(secili_idler)
+
+            if adet > 1:
+                if st.button(f"🗑️ Seçili {adet} Belgeyi Toplu Sil", type="primary", use_container_width=True, key=f"sil_belge_toplu_{adet}"):
+                    c.execute("DELETE FROM belgeler WHERE id = ANY(%s)", (secili_idler,))
                     st.cache_data.clear()
                     st.rerun()
-                if sb["dosya_adi"].split(".").pop(-1).lower() in ("png", "jpg", "jpeg"):
-                    st.image(bdata, caption=sb["baslik"], width=500)
+            else:
+                sb = bdf.iloc[secili_satirlar[0]]
+                c.execute("SELECT dosya_verisi FROM belgeler WHERE id=%s", (int(sb["id"]),))
+                res = c.fetchone()
+                if res:
+                    bdata = bytes(list(res).pop(0))
+                    ci, cs = st.columns(2)
+                    ci.download_button(f"📥 {sb['dosya_adi']} İndir", bdata, sb["dosya_adi"], use_container_width=True)
+                    if cs.button("🗑️ Seçili Belgeyi Sil", type="primary", use_container_width=True, key=f"sil_belge_tek_{int(sb['id'])}"):
+                        c.execute("DELETE FROM belgeler WHERE id=%s", (int(sb["id"]),))
+                        st.cache_data.clear()
+                        st.rerun()
+                    if sb["dosya_adi"].split(".").pop(-1).lower() in ("png", "jpg", "jpeg"):
+                        st.image(bdata, caption=sb["baslik"], width=500)
 
 def sayfa_kullanicilar(c, veri_cek, s_list):
     st.subheader("🔐 Şantiye Şefi Yetkilendirme ve Şifre Yönetimi")
