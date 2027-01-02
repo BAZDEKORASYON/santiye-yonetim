@@ -86,7 +86,6 @@ def sayfa_stok(c, veri_cek, sec_sant, s_list, rol="Yönetici"):
                 tablodan_sec_sil(c, sef_sdf[["id", "tarih", "malzeme_ad", "birim", "miktar", "aciklama"]], "stok", "Seçili İrsaliyeyi Sil")
             else:
                 st.info("Bu şantiye için henüz gelen irsaliye kaydı girilmemiş.")
-
 def sayfa_defter(c, veri_cek, sec_sant, s_list):
     st.subheader("📒 Günlük Saha Raporu / Şantiye Defteri")
     with st.form("defter_form", clear_on_submit=True):
@@ -151,3 +150,49 @@ def sayfa_kullanicilar(c, veri_cek, s_list):
     with st.form("yeni_sef_form", clear_on_submit=True):
         c1, c2, c3, c4 = st.columns(4)
         k_adi = c1.text_input("Kullanıcı Adı (Örn: sef_siltas)")
+        k_sifre = c2.text_input("Özel Şifre")
+        k_ad = c3.text_input("Şefin Adı Soyadı")
+        k_sant = c4.selectbox("Yetkili Olduğu Şantiye", s_list)
+        if st.form_submit_button("Şefi Kaydet") and k_adi and k_sifre:
+            try:
+                c.execute("INSERT INTO kullanicilar (kullanici_adi, sifre, ad_soyad, santiye_ad) VALUES (%s,%s,%s,%s)", (k_adi.strip(), k_sifre.strip(), k_ad.strip(), k_sant))
+                st.success(f"{k_adi} kullanıcısı {k_sant} şantiyesine atandı!")
+                st.rerun()
+            except Exception:
+                st.error("Bu kullanıcı adı zaten mevcut!")
+    k_df = veri_cek("SELECT id, kullanici_adi, sifre, ad_soyad, santiye_ad FROM kullanicilar ORDER BY id DESC")
+    if not k_df.empty:
+        st.caption("💡 Yetkisini iptal etmek veya silmek istediğiniz şefin solundaki kutucuğu işaretleyin.")
+        tablodan_sec_sil(c, k_df, "kullanicilar", "Seçili Şefin Yetkisini Sil")
+
+def yonetici_paneli_calistir(get_cursor_fn, veri_cek, s_list, canli_takip):
+    sec_sant = st.selectbox("🔍 Yönetilecek Şantiye", ["Tüm Şantiyeler"] + s_list)
+    st.divider()
+    @st.fragment(run_every=10 if canli_takip else None)
+    def _ic_panel():
+        cur = get_cursor_fn()
+        t1, t2, t3, t4, t5, t6, t7, t8, t9, t10 = st.tabs([
+            "📊 Yönetici Özeti", "💰 Kasa & Finans", "🏛️ İşveren Ana Hakediş", "📅 Çek / Senet",
+            "📑 Taşeron Hakediş", "👷 Personel & Puantaj", "🧱 Malzeme & Stok", "📒 Şantiye Defteri",
+            "📁 Evrak Arşivi", "🔐 Kullanıcı & Yetki"
+        ])
+        with t1: sayfa_ozet(veri_cek, sec_sant)
+        with t2: sayfa_finans(cur, veri_cek, sec_sant, s_list)
+        with t3: sayfa_ana_hak(cur, veri_cek, sec_sant, s_list)
+        with t4: sayfa_cek(cur, veri_cek, sec_sant, s_list)
+        with t5: sayfa_taseron(cur, veri_cek, sec_sant, s_list)
+        with t6: sayfa_personel(cur, veri_cek, sec_sant, s_list)
+        with t7: sayfa_stok(cur, veri_cek, sec_sant, s_list, "Yönetici")
+        with t8: sayfa_defter(cur, veri_cek, sec_sant, s_list)
+        with t9: sayfa_dosya(cur, veri_cek, sec_sant, s_list, "Yönetici")
+        with t10: sayfa_kullanicilar(cur, veri_cek, s_list)
+    _ic_panel()
+
+def sef_paneli_calistir(c, veri_cek, sec_sant):
+    s_list = [sec_sant]
+    st.subheader(f"📍 {sec_sant} Şantiyesi Saha Paneli")
+    t6, t7, t8, t9 = st.tabs(["👷 Personel & Puantaj", "🧱 Malzeme & Stok", "📒 Şantiye Defteri", "📁 Evrak Arşivi"])
+    with t6: sayfa_personel(c, veri_cek, sec_sant, s_list)
+    with t7: sayfa_stok(c, veri_cek, sec_sant, s_list, "Şantiye Şefi")
+    with t8: sayfa_defter(c, veri_cek, sec_sant, s_list)
+    with t9: sayfa_dosya(c, veri_cek, sec_sant, s_list, "Şantiye Şefi")
