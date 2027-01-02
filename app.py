@@ -87,7 +87,7 @@ if not st.session_state.giris_yapildi and "u" in st.query_params and "t" in st.q
                 st.session_state.yetkili_santiye = sef_df["santiye_ad"].iloc[0]
 
 if not st.session_state.giris_yapildi:
-    c1, c2, c3 = st.columns([1, 1.2, 1])
+    c1, c2, c3 = st.columns((1, 1.2, 1))
     with c2:
         st.markdown("## 🏗️ Şantiye Yönetim Sistemi")
         st.info("Devam etmek için kullanıcı bilgilerinizi girin.")
@@ -140,7 +140,7 @@ with st.sidebar:
         st.header("🏢 Yeni Şantiye Ekle")
         sad = st.text_input("Şantiye Adı")
         kon = st.text_input("İlçe / İl")
-        dur = st.selectbox("Durum", ["Devam Ediyor", "Planlama", "Tamamlandı"])
+        dur = st.selectbox("Durum", ("Devam Ediyor", "Planlama", "Tamamlandı"))
         if st.button("Şantiyeyi Kaydet") and sad:
             try:
                 c.execute("INSERT INTO santiyeler (ad, konum, durum) VALUES (%s,%s,%s)", (sad, kon, dur))
@@ -163,11 +163,11 @@ elif st.session_state.kullanici_rol == "Yönetici":
     @st.fragment(run_every=10 if canli_takip else None)
     def yonetici_paneli():
         cur = get_cursor()
-        t1, t2, t3, t4, t5, t6, t7, t8, t9, t10 = st.tabs([
+        t1, t2, t3, t4, t5, t6, t7, t8, t9, t10 = st.tabs((
             "📊 Yönetici Özeti", "💰 Kasa & Finans", "🏛️ İşveren Ana Hakediş", "📅 Çek / Senet",
             "📑 Taşeron Hakediş", "👷 Personel & Puantaj", "🧱 Malzeme & Stok", "📒 Şantiye Defteri",
             "📁 Evrak Arşivi", "🔐 Kullanıcı & Yetki"
-        ])
+        ))
         with t1: sayfa_ozet(veri_cek, sec_sant)
         with t2: sayfa_finans(cur, veri_cek, sec_sant, s_list)
         with t3: sayfa_ana_hak(cur, veri_cek, sec_sant, s_list)
@@ -180,6 +180,6 @@ elif st.session_state.kullanici_rol == "Yönetici":
         with t10: sayfa_kullanicilar(cur, veri_cek, s_list)
     yonetici_paneli()
 else:
-    def sef_paneli():
-        sec_sant = st.session_state.yetkili_santiye
-        s_list = [sec_sant]
+    sec_sant = st.session_state.yetkili_santiye
+    s_list = [sec_sant]
+    st.subheader(f"📍 {sec_sant} Şantiyesi Saha Paneli")
