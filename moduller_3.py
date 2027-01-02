@@ -2,15 +2,13 @@ import psycopg2
 import streamlit as st
 import pandas as pd
 from datetime import date
-from moduller_1 import dosya_kaydet, excel_indir, tablodan_sec_sil
+from moduller_1 import dosya_kaydet, excel_indir, tablodan_sec_sil, sayfa_ozet, sayfa_finans, sayfa_ana_hak, sayfa_cek
+from moduller_2 import sayfa_taseron, sayfa_personel
 
 def sayfa_stok(c, veri_cek, sec_sant, s_list, rol="Yönetici"):
     mevcut_df = veri_cek("SELECT DISTINCT malzeme_ad, birim FROM stok ORDER BY malzeme_ad")
-    malzeme_listesi = list()
-    birim_sozluk = dict()
-    if not mevcut_df.empty:
-        malzeme_listesi = mevcut_df["malzeme_ad"].dropna().tolist()
-        birim_sozluk = dict(zip(mevcut_df["malzeme_ad"], mevcut_df["birim"]))
+    malzeme_listesi = mevcut_df["malzeme_ad"].dropna().tolist() if not mevcut_df.empty else []
+    birim_sozluk = dict(zip(mevcut_df["malzeme_ad"], mevcut_df["birim"])) if not mevcut_df.empty else {}
 
     baslik_txt = "🧱 Malzeme Bağlantı ve Gelen İrsaliye Takibi" if rol == "Yönetici" else "🧱 Gelen İrsaliye Girişi"
     st.subheader(baslik_txt)
@@ -54,7 +52,7 @@ def sayfa_stok(c, veri_cek, sec_sant, s_list, rol="Yönetici"):
 
     if not sdf.empty:
         if rol == "Yönetici":
-            ozet_dict = dict()
+            ozet_dict = {}
             for _, r in sdf.iterrows():
                 s_ad = str(r["santiye_ad"])
                 m_ad = str(r["malzeme_ad"])
@@ -67,7 +65,7 @@ def sayfa_stok(c, veri_cek, sec_sant, s_list, rol="Yönetici"):
                     ozet_dict[anahtar]["Toplam Bağlantı"] += m_val
                 else:
                     ozet_dict[anahtar]["Gelen İrsaliye"] += m_val
-            oz_list = list()
+            oz_list = []
             for v in ozet_dict.values():
                 v["Kalan Bağlantı"] = v["Toplam Bağlantı"] - v["Gelen İrsaliye"]
                 oz_list.append(v)
@@ -134,19 +132,17 @@ def sayfa_dosya(c, veri_cek, sec_sant, s_list, rol="Yönetici"):
         st.caption("💡 Önizlemek veya silmek istediğiniz belgenin solundaki kutucuğu işaretleyin.")
         secim = st.dataframe(bdf, use_container_width=True, on_select="rerun", selection_mode="single-row", hide_index=True)
         if secim and secim.selection.rows:
-            satir_no = list(secim.selection.rows).pop(0)
-            sb = bdf.iloc[satir_no]
+            sb = bdf.iloc[secim.selection.rows[0]]
             c.execute("SELECT dosya_verisi FROM belgeler WHERE id=%s", (int(sb["id"]),))
             res = c.fetchone()
-            if res:
-                bdata = bytes(list(res).pop(0))
+            if res and res[0]:
+                bdata = bytes(res[0])
                 ci, cs = st.columns(2)
                 ci.download_button(f"📥 {sb['dosya_adi']} İndir", bdata, sb["dosya_adi"], use_container_width=True)
                 if cs.button("🗑️ Seçili Belgeyi Sil", type="primary", use_container_width=True):
                     c.execute("DELETE FROM belgeler WHERE id=%s", (int(sb["id"]),))
                     st.rerun()
-                uzanti = sb["dosya_adi"].split(".").pop(-1).lower()
-                if uzanti in ["png", "jpg", "jpeg"]:
+                if sb["dosya_adi"].split(".")[-1].lower() in ["png", "jpg", "jpeg"]:
                     st.image(bdata, caption=sb["baslik"], width=500)
 
 def sayfa_kullanicilar(c, veri_cek, s_list):
@@ -155,4 +151,3 @@ def sayfa_kullanicilar(c, veri_cek, s_list):
     with st.form("yeni_sef_form", clear_on_submit=True):
         c1, c2, c3, c4 = st.columns(4)
         k_adi = c1.text_input("Kullanıcı Adı (Örn: sef_siltas)")
-        k_sifre = c2.text_input("Özel Şifre")
