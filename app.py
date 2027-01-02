@@ -58,7 +58,6 @@ def veri_cek(sorgu, params=None):
         st.session_state.db_conn = get_connection()
         return pd.read_sql_query(sorgu, st.session_state.db_conn, params=params)
 
-# Kalıcı oturum token üretici (Sayfa yenilenince çıkış yapmaması için)
 def token_uret(k_adi):
     gizli = st.secrets["ADMIN_PASS"]
     return hashlib.sha256(f"{k_adi}:{gizli}".encode()).hexdigest()[:24]
@@ -69,7 +68,6 @@ if "giris_yapildi" not in st.session_state:
     st.session_state.kullanici_ad = None
     st.session_state.yetkili_santiye = None
 
-# URL'deki oturum anahtarını kontrol et (F5 atılırsa otomatik geri yükle)
 if not st.session_state.giris_yapildi and "u" in st.query_params and "t" in st.query_params:
     u_param = st.query_params["u"]
     t_param = st.query_params["t"]
@@ -184,3 +182,6 @@ else:
 
         yonetici_paneli()
     else:
+        sec_sant = st.session_state.yetkili_santiye
+        s_list = [sec_sant]
+        st.subheader(f"📍 {sec_sant} Şantiyesi Saha Paneli")
