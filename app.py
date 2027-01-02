@@ -2,9 +2,7 @@ import hashlib
 import psycopg2
 import streamlit as st
 import pandas as pd
-from moduller_1 import sayfa_ozet, sayfa_finans, sayfa_ana_hak, sayfa_cek
-from moduller_2 import sayfa_taseron, sayfa_personel
-from moduller_3 import sayfa_stok, sayfa_defter, sayfa_dosya, sayfa_kullanicilar
+from moduller_3 import yonetici_paneli_calistir, sef_paneli_calistir
 
 st.set_page_config(page_title="Şantiye Yönetim Sistemi", layout="wide")
 
@@ -118,6 +116,7 @@ sant_df = veri_cek("SELECT * FROM santiyeler")
 
 with st.sidebar:
     st.success(f"👤 {st.session_state.kullanici_ad} ({st.session_state.kullanici_rol})")
+    canli_takip = True
     if st.session_state.kullanici_rol == "Şantiye Şefi":
         st.info(f"📍 Yetkili Şantiye: **{st.session_state.yetkili_santiye}**")
     else:
@@ -151,29 +150,6 @@ with st.sidebar:
 if sant_df.empty:
     st.info("👈 Başlamak için sol menüden ilk şantiyenizi ekleyin.")
 elif st.session_state.kullanici_rol == "Yönetici":
-    s_list = sant_df["ad"].tolist()
-    sec_sant = st.selectbox("🔍 Yönetilecek Şantiye", ["Tüm Şantiyeler"] + s_list)
-    st.divider()
-    @st.fragment(run_every=10 if canli_takip else None)
-    def yonetici_paneli():
-        cur = get_cursor()
-        t1, t2, t3, t4, t5, t6, t7, t8, t9, t10 = st.tabs([
-            "📊 Yönetici Özeti", "💰 Kasa & Finans", "🏛️ İşveren Ana Hakediş", "📅 Çek / Senet",
-            "📑 Taşeron Hakediş", "👷 Personel & Puantaj", "🧱 Malzeme & Stok", "📒 Şantiye Defteri",
-            "📁 Evrak Arşivi", "🔐 Kullanıcı & Yetki"
-        ])
-        with t1: sayfa_ozet(veri_cek, sec_sant)
-        with t2: sayfa_finans(cur, veri_cek, sec_sant, s_list)
-        with t3: sayfa_ana_hak(cur, veri_cek, sec_sant, s_list)
-        with t4: sayfa_cek(cur, veri_cek, sec_sant, s_list)
-        with t5: sayfa_taseron(cur, veri_cek, sec_sant, s_list)
-        with t6: sayfa_personel(cur, veri_cek, sec_sant, s_list)
-        with t7: sayfa_stok(cur, veri_cek, sec_sant, s_list, "Yönetici")
-        with t8: sayfa_defter(cur, veri_cek, sec_sant, s_list)
-        with t9: sayfa_dosya(cur, veri_cek, sec_sant, s_list, "Yönetici")
-        with t10: sayfa_kullanicilar(cur, veri_cek, s_list)
-    yonetici_paneli()
+    yonetici_paneli_calistir(get_cursor, veri_cek, sant_df["ad"].tolist(), canli_takip)
 else:
-    sec_sant = st.session_state.yetkili_santiye
-    s_list = [sec_sant]
-    st.subheader(f"📍 {sec_sant} Şantiyesi Saha Paneli")
+    sef_paneli_calistir(c, veri_cek, st.session_state.yetkili_santiye)
