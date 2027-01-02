@@ -10,13 +10,7 @@ st.set_page_config(page_title="Şantiye Yönetim Sistemi", layout="wide")
 
 def get_connection():
     sunucu = "aws-0-eu-central-1" + ".pooler." + "supabase.com"
-    conn = psycopg2.connect(
-        host=sunucu,
-        port="5432",
-        dbname="postgres",
-        user=st.secrets["DB_USER"],
-        password=st.secrets["DB_PASS"]
-    )
+    conn = psycopg2.connect(host=sunucu, port="5432", dbname="postgres", user=st.secrets["DB_USER"], password=st.secrets["DB_PASS"])
     conn.autocommit = True
     return conn
 
@@ -87,7 +81,7 @@ if not st.session_state.giris_yapildi and "u" in st.query_params and "t" in st.q
                 st.session_state.yetkili_santiye = sef_df["santiye_ad"].iloc[0]
 
 if not st.session_state.giris_yapildi:
-    c1, c2, c3 = st.columns((1, 1.2, 1))
+    c1, c2, c3 = st.columns([1, 1.2, 1])
     with c2:
         st.markdown("## 🏗️ Şantiye Yönetim Sistemi")
         st.info("Devam etmek için kullanıcı bilgilerinizi girin.")
@@ -127,7 +121,7 @@ with st.sidebar:
     if st.session_state.kullanici_rol == "Şantiye Şefi":
         st.info(f"📍 Yetkili Şantiye: **{st.session_state.yetkili_santiye}**")
     else:
-        canli_takip = st.toggle("🔄 Canlı Veri Akışı (10 sn)", value=True, help="Şantiyelerden girilen verileri otomatik ekrana düşürür.")
+        canli_takip = st.toggle("🔄 Canlı Veri Akışı (10 sn)", value=True)
     if st.button("🔃 Verileri Şimdi Yenile", use_container_width=True):
         st.rerun()
     if st.button("🚪 Güvenli Çıkış Yap", use_container_width=True):
@@ -140,7 +134,7 @@ with st.sidebar:
         st.header("🏢 Yeni Şantiye Ekle")
         sad = st.text_input("Şantiye Adı")
         kon = st.text_input("İlçe / İl")
-        dur = st.selectbox("Durum", ("Devam Ediyor", "Planlama", "Tamamlandı"))
+        dur = st.selectbox("Durum", ["Devam Ediyor", "Planlama", "Tamamlandı"])
         if st.button("Şantiyeyi Kaydet") and sad:
             try:
                 c.execute("INSERT INTO santiyeler (ad, konum, durum) VALUES (%s,%s,%s)", (sad, kon, dur))
@@ -163,11 +157,11 @@ elif st.session_state.kullanici_rol == "Yönetici":
     @st.fragment(run_every=10 if canli_takip else None)
     def yonetici_paneli():
         cur = get_cursor()
-        t1, t2, t3, t4, t5, t6, t7, t8, t9, t10 = st.tabs((
+        t1, t2, t3, t4, t5, t6, t7, t8, t9, t10 = st.tabs([
             "📊 Yönetici Özeti", "💰 Kasa & Finans", "🏛️ İşveren Ana Hakediş", "📅 Çek / Senet",
             "📑 Taşeron Hakediş", "👷 Personel & Puantaj", "🧱 Malzeme & Stok", "📒 Şantiye Defteri",
             "📁 Evrak Arşivi", "🔐 Kullanıcı & Yetki"
-        ))
+        ])
         with t1: sayfa_ozet(veri_cek, sec_sant)
         with t2: sayfa_finans(cur, veri_cek, sec_sant, s_list)
         with t3: sayfa_ana_hak(cur, veri_cek, sec_sant, s_list)
