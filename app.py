@@ -127,7 +127,6 @@ with st.sidebar:
         st.info(f"📍 Yetkili Şantiye: **{st.session_state.yetkili_santiye}**")
     else:
         canli_takip = st.toggle("🔄 Canlı Veri Akışı (10 sn)", value=True, help="Şantiyelerden girilen verileri otomatik ekrana düşürür.")
-    
     if st.button("🔃 Verileri Şimdi Yenile", use_container_width=True):
         st.rerun()
     if st.button("🚪 Güvenli Çıkış Yap", use_container_width=True):
@@ -156,33 +155,31 @@ with st.sidebar:
 
 if sant_df.empty:
     st.info("👈 Başlamak için sol menüden ilk şantiyenizi ekleyin.")
+elif st.session_state.kullanici_rol == "Yönetici":
+    s_list = sant_df["ad"].tolist()
+    sec_sant = st.selectbox("🔍 Yönetilecek Şantiye", ["Tüm Şantiyeler"] + s_list)
+    st.divider()
+    @st.fragment(run_every=10 if canli_takip else None)
+    def yonetici_paneli():
+        cur = get_cursor()
+        t1, t2, t3, t4, t5, t6, t7, t8, t9, t10 = st.tabs([
+            "📊 Yönetici Özeti", "💰 Kasa & Finans", "🏛️ İşveren Ana Hakediş", "📅 Çek / Senet",
+            "📑 Taşeron Hakediş", "👷 Personel & Puantaj", "🧱 Malzeme & Stok", "📒 Şantiye Defteri",
+            "📁 Evrak Arşivi", "🔐 Kullanıcı & Yetki"
+        ])
+        with t1: sayfa_ozet(veri_cek, sec_sant)
+        with t2: sayfa_finans(cur, veri_cek, sec_sant, s_list)
+        with t3: sayfa_ana_hak(cur, veri_cek, sec_sant, s_list)
+        with t4: sayfa_cek(cur, veri_cek, sec_sant, s_list)
+        with t5: sayfa_taseron(cur, veri_cek, sec_sant, s_list)
+        with t6: sayfa_personel(cur, veri_cek, sec_sant, s_list)
+        with t7: sayfa_stok(cur, veri_cek, sec_sant, s_list)
+        with t8: sayfa_defter(cur, veri_cek, sec_sant, s_list)
+        with t9: sayfa_dosya(cur, veri_cek, sec_sant, s_list)
+        with t10: sayfa_kullanicilar(cur, veri_cek, s_list)
+    yonetici_paneli()
 else:
-    if st.session_state.kullanici_rol == "Yönetici":
-        s_list = sant_df["ad"].tolist()
-        sec_sant = st.selectbox("🔍 Yönetilecek Şantiye", ["Tüm Şantiyeler"] + s_list)
-        st.divider()
-
-        @st.fragment(run_every=10 if canli_takip else None)
-        def yonetici_paneli():
-            cur = get_cursor()
-            t1, t2, t3, t4, t5, t6, t7, t8, t9, t10 = st.tabs([
-                "📊 Yönetici Özeti", "💰 Kasa & Finans", "🏛️ İşveren Ana Hakediş", "📅 Çek / Senet",
-                "📑 Taşeron Hakediş", "👷 Personel & Puantaj", "🧱 Malzeme & Stok", "📒 Şantiye Defteri",
-                "📁 Evrak Arşivi", "🔐 Kullanıcı & Yetki"
-            ])
-            with t1: sayfa_ozet(veri_cek, sec_sant)
-            with t2: sayfa_finans(cur, veri_cek, sec_sant, s_list)
-            with t3: sayfa_ana_hak(cur, veri_cek, sec_sant, s_list)
-            with t4: sayfa_cek(cur, veri_cek, sec_sant, s_list)
-            with t5: sayfa_taseron(cur, veri_cek, sec_sant, s_list)
-            with t6: sayfa_personel(cur, veri_cek, sec_sant, s_list)
-            with t7: sayfa_stok(cur, veri_cek, sec_sant, s_list)
-            with t8: sayfa_defter(cur, veri_cek, sec_sant, s_list)
-            with t9: sayfa_dosya(cur, veri_cek, sec_sant, s_list)
-            with t10: sayfa_kullanicilar(cur, veri_cek, s_list)
-
-        yonetici_paneli()
-    else:
-        sec_sant = st.session_state.yetkili_santiye
-        s_list = [sec_sant]
-        st.subheader(f"📍 {sec_sant} Şantiyesi Saha Paneli")
+    sec_sant = st.session_state.yetkili_santiye
+    s_list = [sec_sant]
+    st.subheader(f"📍 {sec_sant} Şantiyesi Saha Paneli")
+    t6, t7, t8, t9 = st.tabs(["👷 Personel & Puantaj", "🧱 Malzeme & Stok", "📒 Şantiye Defteri", "📁 Evrak Arşivi"])
