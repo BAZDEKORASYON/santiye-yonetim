@@ -29,7 +29,7 @@ def excel_indir(df, ad, etiket):
         st.download_button(etiket, buf.getvalue(), f"{ad}_{date.today()}.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
 
 def tablodan_sec_sil(c, df, tablo_adi, buton_metni, ek_sorgu=None, id_sutun="id"):
-    secim = st.dataframe(df, use_container_width=True, on_select="rerun", selection_mode="single-row", hide_index=True)
+    secim = st.dataframe(df, use_container_width=True, on_select="rerun", selection_mode="single-row", hide_index=True, key=f"tbl_{tablo_adi}_{len(df)}")
     if secim and secim.selection.rows:
         satir_idx = list(secim.selection.rows).pop(0)
         secili_id = int(df.iloc[satir_idx][id_sutun])
@@ -68,6 +68,8 @@ def sayfa_ozet(veri_cek, sec_sant):
             st.dataframe(c_df[["vade_tarihi", "santiye_ad", "tur", "karsi_taraf", "tutar"]].sort_values("vade_tarihi"), use_container_width=True, hide_index=True)
         else:
             st.info("Bekleyen vadeli evrak yok.")
+
+
 def sayfa_finans(c, veri_cek, sec_sant, s_list):
     df = veri_cek("SELECT * FROM finans ORDER BY tarih DESC, id DESC") if sec_sant == "Tüm Şantiyeler" else veri_cek("SELECT * FROM finans WHERE santiye_ad=%s ORDER BY tarih DESC, id DESC", (sec_sant,))
     gecmis_ack = df["aciklama"].dropna().tolist() if not df.empty else list()
@@ -153,3 +155,5 @@ def sayfa_cek(c, veri_cek, sec_sant, s_list):
                     c.execute("INSERT INTO finans (santiye_ad, tarih, tur, kategori, aciklama, tutar) VALUES (%s,%s,%s,%s,%s,%s)", (ev["santiye_ad"], str(date.today()), ktur, "Çek/Senet Ödemesi", f"{ev['karsi_taraf']} ({ev['evrak_tipi']})", float(ev["tutar"])))
                     st.cache_data.clear()
                     st.rerun()
+
+
