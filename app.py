@@ -179,7 +179,18 @@ elif st.session_state.kullanici_rol == "Yönetici":
         with t10: sayfa_kullanicilar(cur, veri_cek, s_list)
     yonetici_paneli()
 else:
-    sec_sant = st.session_state.yetkili_santiye
-    s_list = [sec_sant]
-    st.subheader(f"📍 {sec_sant} Şantiyesi Saha Paneli")
-    t6, t7, t8, t9 = st.tabs(["👷 Personel & Puantaj", "🧱 Malzeme & Stok", "📒 Şantiye Defteri", "📁 Evrak Arşivi"])
+    def sef_paneli():
+        sec_sant = st.session_state.yetkili_santiye
+        s_list = [sec_sant]
+        st.subheader(f"📍 {sec_sant} Şantiyesi Saha Paneli")
+        t6, t7, t8, t9 = st.tabs(["👷 Personel & Puantaj", "🧱 Malzeme & Stok", "📒 Şantiye Defteri", "📁 Evrak Arşivi"])
+        with t6:
+            sayfa_personel(c, veri_cek, sec_sant, s_list)
+        with t7:
+            sayfa_stok(c, veri_cek, sec_sant, s_list)
+        with t8:
+            sayfa_defter(c, veri_cek, sec_sant, s_list)
+        with t9:
+            sayfa_dosya(c, veri_cek, sec_sant, s_list)
+
+    sef_paneli()
