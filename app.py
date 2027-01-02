@@ -47,7 +47,8 @@ c.execute("CREATE TABLE IF NOT EXISTS puantaj (id SERIAL PRIMARY KEY, personel_i
 c.execute("CREATE TABLE IF NOT EXISTS stok (id SERIAL PRIMARY KEY, santiye_ad TEXT, tarih TEXT, malzeme_ad TEXT, birim TEXT, hareket_tur TEXT, miktar REAL, birim_fiyat REAL, aciklama TEXT)")
 c.execute("CREATE TABLE IF NOT EXISTS cek_senet (id SERIAL PRIMARY KEY, santiye_ad TEXT, vade_tarihi TEXT, tur TEXT, evrak_tipi TEXT, karsi_taraf TEXT, tutar REAL, durum TEXT, aciklama TEXT)")
 c.execute("CREATE TABLE IF NOT EXISTS santiye_defteri (id SERIAL PRIMARY KEY, santiye_ad TEXT, tarih TEXT, hava_durumu TEXT, calisan_sayisi INTEGER, yapilan_imalat TEXT, sorunlar TEXT)")
-c.execute("CREATE TABLE IF NOT EXISTS belgeler (id SERIAL PRIMARY KEY, santiye_ad TEXT, tarih TEXT, kategori TEXT, baslik TEXT, dosya_adi TEXT, dosya_verisi BYTEA)")
+c.execute("CREATE TABLE IF NOT EXISTS belgeler (id SERIAL PRIMARY KEY, santiye_ad TEXT, tarih TEXT, kategori TEXT, baslik TEXT, dosya_adi TEXT, dosya_verisi BYTEA, tutar REAL DEFAULT 0)")
+c.execute("ALTER TABLE belgeler ADD COLUMN IF NOT EXISTS tutar REAL DEFAULT 0")
 
 def veri_cek(sorgu, params=None):
     try:
@@ -173,24 +174,12 @@ elif st.session_state.kullanici_rol == "Yönetici":
         with t4: sayfa_cek(cur, veri_cek, sec_sant, s_list)
         with t5: sayfa_taseron(cur, veri_cek, sec_sant, s_list)
         with t6: sayfa_personel(cur, veri_cek, sec_sant, s_list)
-        with t7: sayfa_stok(cur, veri_cek, sec_sant, s_list)
+        with t7: sayfa_stok(cur, veri_cek, sec_sant, s_list, "Yönetici")
         with t8: sayfa_defter(cur, veri_cek, sec_sant, s_list)
-        with t9: sayfa_dosya(cur, veri_cek, sec_sant, s_list)
+        with t9: sayfa_dosya(cur, veri_cek, sec_sant, s_list, "Yönetici")
         with t10: sayfa_kullanicilar(cur, veri_cek, s_list)
     yonetici_paneli()
 else:
     def sef_paneli():
         sec_sant = st.session_state.yetkili_santiye
         s_list = [sec_sant]
-        st.subheader(f"📍 {sec_sant} Şantiyesi Saha Paneli")
-        t6, t7, t8, t9 = st.tabs(["👷 Personel & Puantaj", "🧱 Malzeme & Stok", "📒 Şantiye Defteri", "📁 Evrak Arşivi"])
-        with t6:
-            sayfa_personel(c, veri_cek, sec_sant, s_list)
-        with t7:
-            sayfa_stok(c, veri_cek, sec_sant, s_list)
-        with t8:
-            sayfa_defter(c, veri_cek, sec_sant, s_list)
-        with t9:
-            sayfa_dosya(c, veri_cek, sec_sant, s_list)
-
-    sef_paneli()
