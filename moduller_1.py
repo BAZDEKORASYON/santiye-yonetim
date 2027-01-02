@@ -4,15 +4,16 @@ import streamlit as st
 import pandas as pd
 from datetime import date
 
-def akilli_metin_girdisi(etiket, gecmis_liste, key, placeholder="Yazın veya listeden seçin..."):
+def akilli_metin_girdisi(etiket, gecmis_liste, key, placeholder="Buraya yazın..."):
     temiz = sorted(list(set([str(x).strip() for x in gecmis_liste if x and str(x).strip()])))
     if temiz:
-        c1, c2 = st.columns([1.2, 1.8])
-        secim = c1.selectbox(f"{etiket} (Geçmiş)", ["✍️ Yeni Yaz"] + temiz, key=f"sel_{key}")
-        if secim != "✍️ Yeni Yaz":
-            return c2.text_input(etiket, value=secim, key=f"inp_{key}")
-        return c2.text_input(etiket, value="", placeholder=placeholder, key=f"inp_{key}")
-    return st.text_input(etiket, value="", placeholder=placeholder, key=f"inp_{key}")
+        c1, c2 = st.columns(2)
+        secim = c1.selectbox(f"{etiket} (Geçmişten Seç)", ["— Listeden Seçin —"] + temiz, key=f"sel_{key}")
+        yeni = c2.text_input(f"veya Yeni {etiket} Yazın", value="", placeholder=placeholder, key=f"inp_{key}")
+        if yeni.strip():
+            return yeni.strip()
+        return secim if secim != "— Listeden Seçin —" else ""
+    return st.text_input(etiket, value="", placeholder=placeholder, key=f"inp_{key}").strip()
 
 def dosya_kaydet(c, dosya, santiye, kategori, baslik, tutar=0.0):
     if dosya is not None:
@@ -30,7 +31,7 @@ def excel_indir(df, ad, etiket):
 def tablodan_sec_sil(c, df, tablo_adi, buton_metni, ek_sorgu=None, id_sutun="id"):
     secim = st.dataframe(df, use_container_width=True, on_select="rerun", selection_mode="single-row", hide_index=True)
     if secim and secim.selection.rows:
-        satir_idx = secim.selection.rows[0]
+        satir_idx = list(secim.selection.rows).pop(0)
         secili_id = int(df.iloc[satir_idx][id_sutun])
         if st.button(f"🗑️ {buton_metni}", type="primary", key=f"sil_{tablo_adi}_{secili_id}"):
             if ek_sorgu:
@@ -78,7 +79,7 @@ def sayfa_finans(c, veri_cek, sec_sant, s_list):
         tur = c3.selectbox("İşlem Türü", ["Gider (Çıktı)", "Gelir (Girdi)"])
         kat = c4.selectbox("Kategori", ["Malzeme (Beton/Demir)", "Taşeron Ödemesi", "Personel/Puantaj", "Hakediş Tahsilatı", "Genel Gider/Nakliye", "Diğer"])
         ack = akilli_metin_girdisi("Açıklama", gecmis_ack, "fin_ack")
-        a2, a3 = st.columns([1, 2])
+        a2, a3 = st.columns(2)
         tut = a2.number_input("Tutar (₺)", min_value=0.0, value=None, placeholder="Tutar girin...", step=100.0)
         dos = a3.file_uploader("📎 Fatura / Dekont", type=["png", "jpg", "jpeg", "pdf", "xlsx", "xls"])
         if st.form_submit_button("Hareketi Kaydet") and tut and tut > 0:
@@ -96,15 +97,15 @@ def sayfa_ana_hak(c, veri_cek, sec_sant, s_list):
     df = veri_cek("SELECT * FROM ana_hakedisler ORDER BY tarih DESC") if sec_sant == "Tüm Şantiyeler" else veri_cek("SELECT * FROM ana_hakedisler WHERE santiye_ad=%s ORDER BY tarih DESC", (sec_sant,))
     gecmis_isv = df["isveren_ad"].dropna().tolist() if not df.empty else []
     with st.form("ana_hak_form", clear_on_submit=True):
-        c1, c2, c3 = st.columns([1.5, 1, 1])
+        c1, c2, c3 = st.columns(3)
         sant = c1.selectbox("Şantiye", s_list)
         no = c2.number_input("Hakediş No", min_value=1, value=None, placeholder="No...")
         tar = c3.date_input("Tarih", date.today())
         isv = akilli_metin_girdisi("İşveren / Kurum Adı", gecmis_isv, "anahak_isv")
-        c5, c6, c7, c8 = st.columns([1.5, 1.5, 2, 2])
+        c5, c6, c7, c8 = st.columns(4)
         brut = c5.number_input("Brüt Hakediş (₺)", min_value=0.0, value=None, placeholder="Brüt tutar...", step=1000.0)
-        kes = c6.number_input("Kesintiler (₺)", min_value=0.0, value=None, placeholder="0 (Opsiyonel)", step=500.0)
-        not_txt = c7.text_input("Açıklama", placeholder="Açıklama girin...")
+        kes = c6.number_input("Kesintiler (₺)", min_value=0.0, value=None, placeholder="Kesinti (Opsiyonel)", step=500.0)
+        not_txt = c7.text_input("Açıklama", value="", placeholder="Açıklama girin...")
         dos = c8.file_uploader("📎 Hakediş İcmali", type=["pdf", "xlsx", "xls", "png", "jpg"])
         kasaya = st.checkbox("Net tutarı Kasa Geliri olarak işle", value=True)
         if st.form_submit_button("Ana Hakedişi Kaydet") and brut and brut > 0:
@@ -133,9 +134,9 @@ def sayfa_cek(c, veri_cek, sec_sant, s_list):
         tur = c3.selectbox("Yön", ["Verilen (Borç)", "Alınan (Alacak)"])
         tip = c4.selectbox("Evrak Tipi", ["Çek", "Senet", "Vadeli Fatura"])
         taraf = akilli_metin_girdisi("Firma / Kişi Adı", gecmis_taraf, "cek_taraf")
-        c6, c7, c8 = st.columns([1.2, 2, 2])
+        c6, c7, c8 = st.columns(3)
         tut = c6.number_input("Tutar (₺)", min_value=0.0, value=None, placeholder="Tutar girin...", step=500.0)
-        ack = c7.text_input("Banka / Çek No / Not", placeholder="Detay girin...")
+        ack = c7.text_input("Banka / Çek No / Not", value="", placeholder="Detay girin...")
         dos = c8.file_uploader("📎 Çek / Senet Görseli", type=["png", "jpg", "jpeg", "pdf"])
         if st.form_submit_button("Evrakı Kaydet") and tut and tut > 0:
             c.execute("INSERT INTO cek_senet (santiye_ad, vade_tarihi, tur, evrak_tipi, karsi_taraf, tutar, durum, aciklama) VALUES (%s,%s,%s,%s,%s,%s,%s,%s)", (sant, str(vade), tur, tip, taraf, float(tut), "Bekliyor", ack))
